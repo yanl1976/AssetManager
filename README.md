@@ -1,6 +1,6 @@
 # AssetManager 企业资产管理系统（重构版）
 
-旧系统 `../asset_manager` 的现代化重构版本。保留其全部业务能力与真实数据，改用 Spring Boot 3 + Vue 3 + MySQL 8 技术栈，私有化 Docker Compose 部署。
+旧系统 `../_asset_manager` 的现代化重构版本。保留其全部业务能力与真实数据，改用 Spring Boot 3 + Vue 3 + MySQL 8 技术栈，私有化 Docker Compose 部署。
 
 ## 技术栈
 
@@ -51,6 +51,28 @@ npm --prefix frontend install && npm --prefix frontend run dev
 ```
 
 完整部署与回滚步骤见 `DEPLOY.md`，排障见 `DEBUG.md`。
+
+## 生产机容器启动
+
+生产机路径 `/opt/asset-manager`，远端分支为 **`master`**（无 `main`）。SSH 连接参数见 `.env`（`SSH_HOST` / `SSH_PORT` / `SSH_USER` / `SSH_PASSWORD`）。
+
+```bash
+cd /opt/asset-manager
+
+# 拉取最新代码（远端分支是 master，不是 main）
+git pull origin master
+
+# 重新构建并启动全部容器；VERSION 由根目录 VERSION 文件注入镜像版本
+ASSET_VERSION=$(cat VERSION) docker compose up -d --build
+
+# 查看容器状态
+docker compose ps
+
+# 查看后端日志
+docker compose logs -f backend
+```
+
+服务端口：前端 `9100`、后端 `9200`、MySQL 仅本机 `9300`（详见 `docs/生产机端口分配表.md`）。
 
 ## 文档索引
 
