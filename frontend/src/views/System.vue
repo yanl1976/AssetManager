@@ -1,12 +1,14 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { systemApi } from '../api'
 import { useUserStore } from '../store/user'
 
 const userStore = useUserStore()
+const route = useRoute()
 const isAdmin = computed(() => userStore.profile.role === 'admin')
-const tab = ref('info')
+const tab = ref(route.meta.tab || 'info')
 const info = ref({})
 const version = ref({})
 const users = ref([])
@@ -121,6 +123,8 @@ async function saveSchedule() {
   } catch (error) { ElMessage.error(error.message || '保存失败') }
 }
 
+watch(() => route.meta.tab, (t) => { if (t) tab.value = t })
+
 onMounted(load)
 </script>
 
@@ -154,19 +158,22 @@ onMounted(load)
         <el-tab-pane label="配置与设置" name="configs">
           <div class="am-toolbar">
             <span>主题</span>
-            <el-select v-model="userStore.theme" style="width: 140px"><el-option label="默认蓝" value="default" /><el-option label="深色" value="dark" /></el-select>
+            <el-select v-model="userStore.theme" style="width: 140px"><el-option label="简" value="simple" /><el-option label="商" value="business" /><el-option label="标" value="standard" /><el-option label="深色" value="dark" /></el-select>
             <span>分页大小</span>
             <el-input-number v-model="userStore.pageSize" :min="5" :max="200" style="width: 140px" />
             <el-button v-if="isAdmin" @click="saveDisplaySettings">保存显示设置</el-button>
           </div>
           <div class="am-card-title">系统配置</div>
           <el-table :data="configs" stripe border size="small">
-            <el-table-column prop="configKey" label="键" /><el-table-column prop="configValue" label="值" min-width="180" /><el-table-column prop="description" label="说明" />
+            <el-table-column prop="configKey" label="键" />
+            <el-table-column label="值" min-width="180"><template #default="{ row }"><el-input v-if="isAdmin" v-model="row.configValue" size="small" /><span v-else>{{ row.configValue }}</span></template></el-table-column>
+            <el-table-column prop="description" label="说明" />
             <el-table-column label="操作" width="90" v-if="isAdmin"><template #default="{ row }"><el-button link type="primary" @click="saveConfig(row)">保存</el-button></template></el-table-column>
           </el-table>
           <div class="am-card-title" style="margin-top: 18px">系统设置</div>
           <el-table :data="settings" stripe border size="small">
-            <el-table-column prop="settingKey" label="键" /><el-table-column prop="settingValue" label="值" min-width="180" />
+            <el-table-column prop="settingKey" label="键" />
+            <el-table-column label="值" min-width="180"><template #default="{ row }"><el-input v-if="isAdmin" v-model="row.settingValue" size="small" /><span v-else>{{ row.settingValue }}</span></template></el-table-column>
             <el-table-column label="操作" width="90" v-if="isAdmin"><template #default="{ row }"><el-button link type="primary" @click="saveSetting(row)">保存</el-button></template></el-table-column>
           </el-table>
         </el-tab-pane>

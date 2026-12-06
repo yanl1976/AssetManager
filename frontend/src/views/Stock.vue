@@ -122,7 +122,7 @@ onMounted(() => { load(); loadCategories() })
         <el-tab-pane label="出入库记录" name="records">
           <div v-if="!records.length" class="am-empty">暂无出入库记录</div>
           <el-table v-else :data="records" stripe border>
-            <el-table-column prop="itemId" label="物资ID" width="100" />
+            <el-table-column label="物资" min-width="130"><template #default="{ row }">{{ itemName(row.itemId) }}</template></el-table-column>
             <el-table-column prop="recordType" label="类型" />
             <el-table-column prop="quantity" label="数量" />
             <el-table-column prop="price" label="单价" />

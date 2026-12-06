@@ -1,5 +1,11 @@
 import request from './request'
 
+export const publicApi = {
+  search: (keyword) => request.get('/public/search', { params: { keyword } }),
+  personAssets: (personName) => request.get('/public/person-assets', { params: { personName } }),
+  asset: (assetNo) => request.get('/public/asset', { params: { assetNo } }),
+}
+
 export const authApi = {
   login: (data) => request.post('/auth/login', data),
   me: () => request.get('/auth/me'),
@@ -22,8 +28,11 @@ export const operationApi = {
   returnAsset: (data) => request.post('/operations/return', data),
   transfer: (data) => request.post('/operations/transfer', data),
   approvals: () => request.get('/operations/approvals'),
+  approvedApprovals: () => request.get('/operations/approvals/approved'),
+  deleteApproval: (id) => request.delete(`/operations/approvals/${id}`),
   reviewApproval: (data) => request.post('/operations/approvals/review', data),
   transactions: (params) => request.get('/operations/transactions', { params }),
+  clearTransactions: () => request.delete('/operations/transactions'),
   repairs: (params) => request.get('/operations/repairs', { params }),
   saveRepair: (data) => request.post('/operations/repairs', data),
   startRepair: (data) => request.post('/operations/repairs/start', data),
@@ -32,6 +41,7 @@ export const operationApi = {
   scrap: (params) => request.get('/operations/scrap', { params }),
   applyScrap: (data) => request.post('/operations/scrap', data),
   reviewScrap: (data) => request.post('/operations/scrap/review', data),
+  cancelScrap: (id) => request.delete(`/operations/scrap/${id}`),
   scrapWarehouse: (params) => request.get('/operations/scrap/warehouse', { params }),
   disposeScrap: (data) => request.post('/operations/scrap/dispose', data),
   exchange: (params) => request.get('/operations/exchange', { params }),
@@ -72,6 +82,7 @@ export const systemApi = {
   configs: () => request.get('/system/configs'),
   saveConfig: (data) => request.put('/system/configs', data),
   settings: () => request.get('/system/settings'),
+  systemInit: (data) => request.post('/system/init', data),
   saveSetting: (data) => request.put('/system/settings', data),
   backups: () => request.get('/system/backups'),
   createBackup: () => request.post('/system/backups'),

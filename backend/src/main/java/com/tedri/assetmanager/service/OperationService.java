@@ -11,6 +11,7 @@ import com.tedri.assetmanager.entity.ScrapApplication;
 import com.tedri.assetmanager.entity.ToolExchange;
 import com.tedri.assetmanager.mapper.AssetMapper;
 import com.tedri.assetmanager.mapper.AssetRepairMapper;
+import com.tedri.assetmanager.mapper.AssetTransactionMapper;
 import com.tedri.assetmanager.mapper.ScrapApplicationMapper;
 import com.tedri.assetmanager.mapper.ToolExchangeMapper;
 import com.tedri.assetmanager.security.DataScopeService;
@@ -28,16 +29,18 @@ public class OperationService {
     private final AssetRepairMapper repairMapper;
     private final ScrapApplicationMapper scrapMapper;
     private final ToolExchangeMapper exchangeMapper;
+    private final AssetTransactionMapper transactionMapper;
     private final AssetMapper assetMapper;
     private final AssetService assetService;
     private final DataScopeService dataScope;
 
     public OperationService(AssetRepairMapper repairMapper, ScrapApplicationMapper scrapMapper,
-                            ToolExchangeMapper exchangeMapper, AssetMapper assetMapper,
-                            AssetService assetService, DataScopeService dataScope) {
+                            ToolExchangeMapper exchangeMapper, AssetTransactionMapper transactionMapper,
+                            AssetMapper assetMapper, AssetService assetService, DataScopeService dataScope) {
         this.repairMapper = repairMapper;
         this.scrapMapper = scrapMapper;
         this.exchangeMapper = exchangeMapper;
+        this.transactionMapper = transactionMapper;
         this.assetMapper = assetMapper;
         this.assetService = assetService;
         this.dataScope = dataScope;
@@ -50,12 +53,13 @@ public class OperationService {
             item.setType("transaction");
             item.setId(tx.getId());
             item.setTitle(tx.getTransactionType());
-            item.setApplicant(tx.getHandler());
+            item.setApplicant(tx.getToUser() != null ? tx.getToUser() : tx.getHandler());
             item.setApplyDate(tx.getApplyDate());
             item.setAssetId(tx.getAssetId());
             item.setSummary(tx.getFromStatus() + " → " + tx.getToStatus()
                     + (tx.getToUser() == null ? "" : " / " + tx.getToUser())
                     + (tx.getRemark() == null ? "" : " / " + tx.getRemark()));
+            fillAssetInfo(item, tx.getAssetId());
             items.add(item);
         }
         for (ScrapApplication application : scrapApplications("pending")) {
@@ -67,6 +71,7 @@ public class OperationService {
             item.setApplyDate(application.getApplyDate());
             item.setAssetId(application.getAssetId());
             item.setSummary(application.getScrapReason());
+            fillAssetInfo(item, application.getAssetId());
             items.add(item);
         }
         for (ToolExchange exchange : exchanges("pending")) {
@@ -78,9 +83,102 @@ public class OperationService {
             item.setApplyDate(exchange.getApplyDate());
             item.setAssetId(exchange.getOldAssetId());
             item.setSummary(exchange.getReason());
+            fillAssetInfo(item, exchange.getOldAssetId());
             items.add(item);
         }
         return items;
+    }
+
+    /** 已审批记录：借用/归还流水（已通过/已拒绝）+ 报废申请 + 以旧换新，最多 50 条。 */
+    public List<Requests.ApprovalItem> approvedApprovals() {
+        List<Requests.ApprovalItem> items = new ArrayList<>();
+        LambdaQueryWrapper<AssetTransaction> txWrapper = new LambdaQueryWrapper<>();
+        txWrapper.notIn(AssetTransaction::getApprovalStatus, "pending")
+                .in(AssetTransaction::getTransactionType, "借用", "归还", "转让")
+                .orderByDesc(AssetTransaction::getApprovalDate, AssetTransaction::getId)
+                .last("limit 50");
+        dataScope.applyTransactionWrapper(txWrapper);
+        for (AssetTransaction tx : transactionMapper.selectList(txWrapper)) {
+            Requests.ApprovalItem item = new Requests.ApprovalItem();
+            item.setType("transaction");
+            item.setId(tx.getId());
+            item.setTitle(tx.getTransactionType());
+            item.setApplicant(tx.getToUser() != null ? tx.getToUser() : tx.getFromUser());
+            item.setResult("approved".equals(tx.getApprovalStatus()) ? "已通过" : "已拒绝");
+            item.setReviewer(tx.getApprover());
+            item.setApprovalDate(tx.getApprovalDate());
+            item.setAssetId(tx.getAssetId());
+            fillAssetInfo(item, tx.getAssetId());
+            items.add(item);
+        }
+        for (ScrapApplication application : scrapApplicationsFinished()) {
+            Requests.ApprovalItem item = new Requests.ApprovalItem();
+            item.setType("scrap");
+            item.setId(application.getId());
+            item.setTitle("报废申请");
+            item.setApplicant(application.getApplicant());
+            item.setApplyDate(application.getApplyDate());
+            item.setResult("approved".equals(application.getStatus()) ? "已通过"
+                    : ("rejected".equals(application.getStatus()) ? "已拒绝" : "已处置"));
+            item.setReviewer(application.getReviewer());
+            item.setApprovalDate(application.getReviewDate());
+            item.setAssetId(application.getAssetId());
+            fillAssetInfo(item, application.getAssetId());
+            items.add(item);
+        }
+        for (ToolExchange exchange : exchangesFinished()) {
+            Requests.ApprovalItem item = new Requests.ApprovalItem();
+            item.setType("exchange");
+            item.setId(exchange.getId());
+            item.setTitle("以旧换新");
+            item.setApplicant(exchange.getApplicant());
+            item.setApplyDate(exchange.getApplyDate());
+            item.setResult("approved".equals(exchange.getStatus()) ? "已通过" : "已拒绝");
+            item.setReviewer(exchange.getReviewer());
+            item.setApprovalDate(exchange.getReviewDate());
+            item.setAssetId(exchange.getOldAssetId());
+            fillAssetInfo(item, exchange.getOldAssetId());
+            items.add(item);
+        }
+        items.sort((a, b) -> {
+            if (a.getApprovalDate() == null) return 1;
+            if (b.getApprovalDate() == null) return -1;
+            return b.getApprovalDate().compareTo(a.getApprovalDate());
+        });
+        return items;
+    }
+
+    private List<ScrapApplication> scrapApplicationsFinished() {
+        LambdaQueryWrapper<ScrapApplication> wrapper = new LambdaQueryWrapper<>();
+        wrapper.in(ScrapApplication::getStatus, "approved", "rejected", "disposed")
+                .orderByDesc(ScrapApplication::getReviewDate, ScrapApplication::getId)
+                .last("limit 50");
+        applyAssetScope(wrapper, ScrapApplication::getAssetId, ScrapApplication::getId);
+        return scrapMapper.selectList(wrapper);
+    }
+
+    private List<ToolExchange> exchangesFinished() {
+        LambdaQueryWrapper<ToolExchange> wrapper = new LambdaQueryWrapper<>();
+        wrapper.in(ToolExchange::getStatus, "approved", "rejected")
+                .orderByDesc(ToolExchange::getReviewDate, ToolExchange::getId)
+                .last("limit 50");
+        applyAssetScope(wrapper, ToolExchange::getOldAssetId, ToolExchange::getId);
+        return exchangeMapper.selectList(wrapper);
+    }
+
+    private void fillAssetInfo(Requests.ApprovalItem item, Long assetId) {
+        if (assetId == null) return;
+        Asset asset = assetMapper.selectById(assetId);
+        if (asset == null) return;
+        item.setAssetNo(asset.getAssetNo());
+        item.setAssetName(asset.getName());
+    }
+
+    /** 管理员删除审批记录：按 id 依次尝试流水、报废申请、以旧换新。 */
+    public boolean deleteApproval(Long id) {
+        if (transactionMapper.deleteById(id) > 0) return true;
+        if (scrapMapper.deleteById(id) > 0) return true;
+        return exchangeMapper.deleteById(id) > 0;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -191,6 +289,17 @@ public class OperationService {
         applyAssetScope(wrapper, ScrapApplication::getAssetId, ScrapApplication::getId);
         wrapper.orderByDesc(ScrapApplication::getId);
         return scrapMapper.selectList(wrapper);
+    }
+
+    /** 撤销报废申请（仅待审批可撤销）。 */
+    @Transactional(rollbackFor = Exception.class)
+    public void cancelScrap(Long id) {
+        ScrapApplication application = scrapMapper.selectById(id);
+        if (application == null) throw new BusinessException(ErrorCode.NOT_FOUND, "报废申请不存在");
+        if (!"pending".equals(application.getStatus())) {
+            throw new BusinessException(ErrorCode.CONFLICT, "已处理的申请不可撤销");
+        }
+        scrapMapper.deleteById(id);
     }
 
     public List<Asset> scrapWarehouse(String status) {

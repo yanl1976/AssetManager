@@ -15,7 +15,7 @@ const resources = {
   'stock-categories': { path: 'stock-categories', title: '库存分类', columns: [['name', '名称'], ['code', '编码'], ['managerIds', '管理人ID']], fields: [['name', '名称', 'text'], ['code', '编码', 'text'], ['parentId', '上级ID', 'number'], ['orgId', '组织ID', 'number'], ['managerIds', '管理人ID', 'text']] },
   depreciation: { path: 'depreciation-records', title: '折旧记录', columns: [['assetId', '资产ID'], ['depreciationYear', '年'], ['depreciationMonth', '月'], ['depreciation', '本月折旧'], ['netValue', '净值']], fields: [['assetId', '资产ID', 'number'], ['depreciationYear', '年', 'number'], ['depreciationMonth', '月', 'number'], ['originalValue', '原值', 'number'], ['depreciation', '本月折旧', 'number'], ['accumulated', '累计折旧', 'number'], ['netValue', '净值', 'number']] },
 }
-const config = computed(() => resources[route.params.resource] || resources.organizations)
+const config = computed(() => resources[route.params.resource || route.meta.resource] || resources.organizations)
 const isOrg = computed(() => config.value.path === 'organizations')
 const rows = ref([])
 const orgTree = ref([])
@@ -54,7 +54,7 @@ async function remove(row) {
   load()
 }
 
-watch(() => route.params.resource, load)
+watch(() => [route.params.resource, route.meta.resource], load)
 onMounted(load)
 </script>
 

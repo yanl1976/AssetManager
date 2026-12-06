@@ -7,6 +7,7 @@ import com.tedri.assetmanager.common.BusinessException;
 import com.tedri.assetmanager.common.ErrorCode;
 import com.tedri.assetmanager.common.Result;
 import com.tedri.assetmanager.config.AppProperties;
+import com.tedri.assetmanager.dto.Requests;
 import com.tedri.assetmanager.entity.SysRole;
 import com.tedri.assetmanager.entity.SysUser;
 import com.tedri.assetmanager.entity.SystemConfig;
@@ -17,10 +18,12 @@ import com.tedri.assetmanager.mapper.SysUserMapper;
 import com.tedri.assetmanager.mapper.SystemConfigMapper;
 import com.tedri.assetmanager.mapper.SystemLogMapper;
 import com.tedri.assetmanager.mapper.SystemSettingMapper;
+import com.tedri.assetmanager.security.SecurityUtils;
 import com.tedri.assetmanager.service.BackupService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -35,8 +38,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/v1/system")
@@ -48,12 +53,13 @@ public class SystemController {
     private final SystemSettingMapper settingMapper;
     private final PasswordEncoder passwordEncoder;
     private final BackupService backupService;
+    private final JdbcTemplate jdbcTemplate;
     private final AppProperties properties;
 
     public SystemController(SysUserMapper userMapper, SysRoleMapper roleMapper, SystemLogMapper logMapper,
                             SystemConfigMapper configMapper, SystemSettingMapper settingMapper,
                             PasswordEncoder passwordEncoder, BackupService backupService,
-                            AppProperties properties) {
+                            JdbcTemplate jdbcTemplate, AppProperties properties) {
         this.userMapper = userMapper;
         this.roleMapper = roleMapper;
         this.logMapper = logMapper;
@@ -61,7 +67,40 @@ public class SystemController {
         this.settingMapper = settingMapper;
         this.passwordEncoder = passwordEncoder;
         this.backupService = backupService;
+        this.jdbcTemplate = jdbcTemplate;
         this.properties = properties;
+    }
+
+    @PostMapping("/init")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<Map<String, Object>> init(@RequestBody Requests.SystemInitRequest request) {
+        var current = SecurityUtils.currentUser();
+        SysUser admin = current == null ? null : userMapper.selectById(current.getUserId());
+        if (admin == null || !passwordEncoder.matches(request.getPassword(), admin.getPassword())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "管理员密码错误");
+        }
+        Map<String, String> allowed = new LinkedHashMap<>();
+        allowed.put("assets", "asset");
+        allowed.put("transactions", "asset_transaction");
+        allowed.put("repairs", "asset_repair");
+        allowed.put("scrap", "scrap_application");
+        allowed.put("exchange", "tool_exchange");
+        allowed.put("stock", "stock_item");
+        allowed.put("stock_records", "stock_record");
+        allowed.put("persons", "person");
+        allowed.put("organizations", "organization");
+        Set<String> items = request.getItems() == null ? Set.of() : new LinkedHashSet<>(request.getItems());
+        if (items.contains("all")) items = allowed.keySet();
+        List<String> cleared = new java.util.ArrayList<>();
+        for (String item : items) {
+            String table = allowed.get(item);
+            if (table == null) continue;
+            jdbcTemplate.update("DELETE FROM " + table);
+            cleared.add(item);
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("cleared", cleared);
+        return Result.ok(data);
     }
 
     @GetMapping("/version")

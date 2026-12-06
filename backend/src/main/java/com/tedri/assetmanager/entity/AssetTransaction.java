@@ -1,5 +1,6 @@
 package com.tedri.assetmanager.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.tedri.assetmanager.common.BaseEntity;
 import lombok.Data;
@@ -29,4 +30,8 @@ public class AssetTransaction extends BaseEntity {
     private String approver;
     private LocalDate approvalDate;
     private String approvalRemark;
+    @TableField(exist = false)
+    private String assetNo;
+    @TableField(exist = false)
+    private String assetName;
 }

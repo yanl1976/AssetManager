@@ -1,41 +1,38 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
-import { assetApi, operationApi } from '../api'
+import { onMounted, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { operationApi } from '../api'
+import { useUserStore } from '../store/user'
 
-const items = ref([])
-const assets = ref([])
+const userStore = useUserStore()
+const pending = ref([])
+const approved = ref([])
 const loading = ref(false)
-const error = ref('')
+const activeTab = ref('pending')
 const reviewVisible = ref(false)
 const reviewForm = ref({})
 
 async function load() {
   loading.value = true
-  error.value = ''
   try {
-    items.value = await operationApi.approvals()
+    const [p, a] = await Promise.all([operationApi.approvals(), operationApi.approvedApprovals()])
+    pending.value = p || []
+    approved.value = a || []
   } catch (e) {
-    error.value = e.message || '加载失败'
-    items.value = []
+    ElMessage.error(e.message || '加载失败')
+    pending.value = []
+    approved.value = []
   } finally {
     loading.value = false
   }
 }
 
-async function loadAssets() {
-  try {
-    const data = await assetApi.page({ current: 1, size: 200 })
-    assets.value = data.records || []
-  } catch { /* 请求层已提示 */ }
-}
-
-function openReview(row, approved) {
+function openReview(row, ok) {
   reviewForm.value = {
     type: row.type,
     id: row.id,
-    approved,
-    reviewer: '',
+    approved: ok,
+    reviewer: userStore.profile?.name || '',
     reviewRemark: '',
     disposalMethod: '',
     disposalDate: '',
@@ -55,46 +52,84 @@ async function submitReview() {
   }
 }
 
-const assetLabel = computed(() => (id) => {
-  const asset = assets.value.find(a => String(a.id) === String(id))
-  return asset ? `${asset.assetNo} ${asset.name}` : id ? String(id) : '-'
-})
-
-function typeLabel(type) {
-  return { transaction: '领用归还', scrap: '报废', exchange: '以旧换新' }[type] || type
+async function removeApproval(row) {
+  try {
+    await ElMessageBox.confirm(`确认删除该审批记录？此操作不可恢复`, '提示', { type: 'warning' })
+    await operationApi.deleteApproval(row.id)
+    ElMessage.success('删除成功')
+    await load()
+  } catch (e) {
+    if (e && e !== 'cancel') ElMessage.error(e.message || '删除失败')
+  }
 }
 
-onMounted(() => { load(); loadAssets() })
+function typeLabel(type) {
+  return { transaction: '领用归还', scrap: '报废', exchange: '以旧换新' }[type] || type || '-'
+}
+function resultTag(type) {
+  if (type === '已通过') return 'success'
+  if (type === '已拒绝') return 'danger'
+  return 'info'
+}
+
+onMounted(load)
 </script>
 
 <template>
   <div class="am-page">
     <div class="am-card">
       <div class="am-toolbar">
-        <div class="am-title">待我审批</div>
+        <div class="am-title">📋 审批管理</div>
         <div class="spacer"></div>
         <el-button @click="load">刷新</el-button>
       </div>
 
-      <div v-if="loading" class="am-card"><el-skeleton :rows="5" animated /></div>
-      <div v-else-if="error" class="am-error">{{ error }}<el-button link type="primary" @click="load">重试</el-button></div>
-      <div v-else-if="!items.length" class="am-empty">暂无待审批事项</div>
-      <div v-else class="am-table-wrap">
-        <el-table :data="items" stripe border>
-          <el-table-column label="类型" width="110"><template #default="{ row }"><el-tag type="warning">{{ typeLabel(row.type) }}</el-tag></template></el-table-column>
-          <el-table-column prop="title" label="事项" width="130" />
-          <el-table-column label="资产" min-width="180"><template #default="{ row }">{{ assetLabel(row.assetId) }}</template></el-table-column>
-          <el-table-column prop="applicant" label="申请人" width="120" />
-          <el-table-column prop="applyDate" label="申请日期" width="120" />
-          <el-table-column prop="summary" label="说明" min-width="220" show-overflow-tooltip />
-          <el-table-column label="操作" width="150" fixed="right">
-            <template #default="{ row }">
-              <el-button v-perm="['asset_borrow','asset_return','asset_scrap','tool_exchange']" link type="primary" @click="openReview(row, true)">通过</el-button>
-              <el-button v-perm="['asset_borrow','asset_return','asset_scrap','tool_exchange']" link type="danger" @click="openReview(row, false)">驳回</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </div>
+      <el-tabs v-model="activeTab">
+        <el-tab-pane name="pending">
+          <template #label>⏳ 待审批 <el-badge :value="pending.length" class="tab-badge" /></template>
+          <div v-if="loading" class="am-card"><el-skeleton :rows="5" animated /></div>
+          <div v-else-if="!pending.length" class="am-empty">暂无待审批的申请</div>
+          <div v-else class="am-table-wrap">
+            <el-table :data="pending" stripe border>
+              <el-table-column type="index" label="序号" width="60" />
+              <el-table-column label="类型" width="110"><template #default="{ row }"><el-tag type="warning">{{ typeLabel(row.type) }}</el-tag></template></el-table-column>
+              <el-table-column prop="assetNo" label="资产编号" min-width="150" />
+              <el-table-column prop="assetName" label="资产名称" min-width="160" />
+              <el-table-column prop="applicant" label="申请人" width="120" />
+              <el-table-column prop="applyDate" label="日期" width="120" />
+              <el-table-column label="操作" width="180" fixed="right">
+                <template #default="{ row }">
+                  <el-button v-perm="['asset_borrow','asset_return','asset_scrap','tool_exchange']" link type="success" @click="openReview(row, true)">通过</el-button>
+                  <el-button v-perm="['asset_borrow','asset_return','asset_scrap','tool_exchange']" link type="danger" @click="openReview(row, false)">驳回</el-button>
+                  <el-button v-if="userStore.profile?.role === 'admin'" link type="warning" @click="removeApproval(row)">删除</el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
+        </el-tab-pane>
+
+        <el-tab-pane name="approved">
+          <template #label>✅ 已审批</template>
+          <div v-if="loading" class="am-card"><el-skeleton :rows="5" animated /></div>
+          <div v-else-if="!approved.length" class="am-empty">暂无审批记录</div>
+          <div v-else class="am-table-wrap">
+            <el-table :data="approved" stripe border>
+              <el-table-column type="index" label="序号" width="60" />
+              <el-table-column label="类型" width="110"><template #default="{ row }">{{ typeLabel(row.type) }}</template></el-table-column>
+              <el-table-column prop="assetNo" label="资产编号" min-width="150" />
+              <el-table-column prop="assetName" label="资产名称" min-width="160" />
+              <el-table-column prop="applicant" label="申请人" width="120" />
+              <el-table-column prop="approvalDate" label="审批日期" width="120" />
+              <el-table-column label="审批结果" width="100">
+                <template #default="{ row }"><el-tag :type="resultTag(row.result)">{{ row.result || '-' }}</el-tag></template>
+              </el-table-column>
+              <el-table-column v-if="userStore.profile?.role === 'admin'" label="操作" width="80" fixed="right">
+                <template #default="{ row }"><el-button link type="warning" @click="removeApproval(row)">删除</el-button></template>
+              </el-table-column>
+            </el-table>
+          </div>
+        </el-tab-pane>
+      </el-tabs>
     </div>
 
     <el-dialog v-model="reviewVisible" title="审批" width="560px">
@@ -105,7 +140,7 @@ onMounted(() => { load(); loadAssets() })
         <template v-if="reviewForm.type === 'scrap' && reviewForm.approved">
           <el-form-item label="处置方式"><el-input v-model="reviewForm.disposalMethod" /></el-form-item>
           <el-form-item label="处置日期"><el-date-picker v-model="reviewForm.disposalDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item>
-          <el-form-item label="处置说明"><el-input v-model="reviewForm.disposalRemark" /></el-form-item>
+          <el-form-item label="处置说明"><el-input v-model="reviewForm.disposalRemark" type="textarea" :rows="2" /></el-form-item>
         </template>
       </el-form>
       <template #footer>
@@ -115,3 +150,7 @@ onMounted(() => { load(); loadAssets() })
     </el-dialog>
   </div>
 </template>
+
+<style scoped>
+.tab-badge { margin-left: 6px; vertical-align: middle; }
+</style>

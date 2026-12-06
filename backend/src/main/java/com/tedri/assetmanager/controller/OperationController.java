@@ -8,6 +8,7 @@ import com.tedri.assetmanager.entity.AssetRepair;
 import com.tedri.assetmanager.entity.AssetTransaction;
 import com.tedri.assetmanager.entity.ScrapApplication;
 import com.tedri.assetmanager.entity.ToolExchange;
+import com.tedri.assetmanager.mapper.AssetMapper;
 import com.tedri.assetmanager.mapper.AssetTransactionMapper;
 import com.tedri.assetmanager.security.DataScopeService;
 import com.tedri.assetmanager.service.AssetService;
@@ -35,13 +36,16 @@ public class OperationController {
     private final AssetService assetService;
     private final OperationService operationService;
     private final AssetTransactionMapper transactionMapper;
+    private final AssetMapper assetMapper;
     private final DataScopeService dataScope;
 
     public OperationController(AssetService assetService, OperationService operationService,
-                               AssetTransactionMapper transactionMapper, DataScopeService dataScope) {
+                               AssetTransactionMapper transactionMapper, AssetMapper assetMapper,
+                               DataScopeService dataScope) {
         this.assetService = assetService;
         this.operationService = operationService;
         this.transactionMapper = transactionMapper;
+        this.assetMapper = assetMapper;
         this.dataScope = dataScope;
     }
 
@@ -71,6 +75,20 @@ public class OperationController {
         return Result.ok(operationService.pendingApprovals());
     }
 
+    @GetMapping("/approvals/approved")
+    public Result<List<Requests.ApprovalItem>> approvedApprovals() {
+        return Result.ok(operationService.approvedApprovals());
+    }
+
+    @DeleteMapping("/approvals/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<Void> deleteApproval(@PathVariable Long id) {
+        if (!operationService.deleteApproval(id)) {
+            return Result.fail(404, "审批记录不存在");
+        }
+        return Result.ok();
+    }
+
     @PostMapping("/approvals/review")
     @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('PERM_asset_borrow','PERM_asset_return','PERM_asset_scrap','PERM_tool_exchange')")
     public Result<Void> reviewApproval(@RequestBody Requests.ApprovalReviewRequest request) {
@@ -83,7 +101,8 @@ public class OperationController {
             @RequestParam(required = false) Long assetId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-            @RequestParam(required = false) Long orgId) {
+            @RequestParam(required = false) Long orgId,
+            @RequestParam(required = false) String keyword) {
         LambdaQueryWrapper<AssetTransaction> wrapper = new LambdaQueryWrapper<>();
         if (assetId != null) wrapper.eq(AssetTransaction::getAssetId, assetId);
         if (from != null) wrapper.ge(AssetTransaction::getApplyDate, from);
@@ -95,8 +114,37 @@ public class OperationController {
             else wrapper.in(AssetTransaction::getAssetId, assetIds);
         }
         dataScope.applyTransactionWrapper(wrapper);
+        if (keyword != null && !keyword.isBlank()) {
+            Set<Long> kwAssetIds = new HashSet<>();
+            dataScope.visibleAssets().stream()
+                    .filter(a -> (a.getAssetNo() != null && a.getAssetNo().contains(keyword))
+                            || (a.getName() != null && a.getName().contains(keyword)))
+                    .forEach(a -> kwAssetIds.add(a.getId()));
+            wrapper.and(w -> {
+                boolean hasAsset = !kwAssetIds.isEmpty();
+                if (hasAsset) w.in(AssetTransaction::getAssetId, kwAssetIds).or();
+                w.like(AssetTransaction::getTransactionType, keyword)
+                        .or().like(AssetTransaction::getHandler, keyword)
+                        .or().like(AssetTransaction::getRemark, keyword);
+            });
+        }
         wrapper.orderByDesc(AssetTransaction::getId);
-        return Result.ok(transactionMapper.selectList(wrapper));
+        List<AssetTransaction> rows = transactionMapper.selectList(wrapper);
+        for (AssetTransaction tx : rows) {
+            Asset asset = assetMapper.selectById(tx.getAssetId());
+            if (asset != null) {
+                tx.setAssetNo(asset.getAssetNo());
+                tx.setAssetName(asset.getName());
+            }
+        }
+        return Result.ok(rows);
+    }
+
+    @DeleteMapping("/transactions")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<Void> clearTransactions() {
+        transactionMapper.delete(new LambdaQueryWrapper<>());
+        return Result.ok();
     }
 
     @GetMapping("/repairs")
@@ -145,6 +193,13 @@ public class OperationController {
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_scrap_list')")
     public Result<Void> reviewScrap(@RequestBody Requests.ScrapReviewRequest request) {
         operationService.reviewScrap(request);
+        return Result.ok();
+    }
+
+    @DeleteMapping("/scrap/{id}")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('PERM_asset_scrap','PERM_scrap_list')")
+    public Result<Void> cancelScrap(@PathVariable Long id) {
+        operationService.cancelScrap(id);
         return Result.ok();
     }
 

@@ -6,6 +6,7 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 public final class Requests {
     private Requests() {
@@ -91,6 +92,13 @@ public final class Requests {
     }
 
     @Data
+    public static class SystemInitRequest {
+        @NotBlank(message = "管理员密码不能为空")
+        private String password;
+        private List<String> items;
+    }
+
+    @Data
     public static class ApprovalItem {
         private String type;
         private Long id;
@@ -99,6 +107,11 @@ public final class Requests {
         private LocalDate applyDate;
         private String summary;
         private Long assetId;
+        private String assetNo;
+        private String assetName;
+        private String result;
+        private String reviewer;
+        private LocalDate approvalDate;
     }
 
     @Data

@@ -14,37 +14,45 @@ const passwordVisible = ref(false)
 const passwordForm = ref({ oldPassword: '', newPassword: '' })
 
 const groups = [
-  { title: '工作台', items: [{ path: '/dashboard', label: '驾驶舱' }] },
-  {
-    title: '资产管理',
-    items: [
-      { path: '/assets', label: '资产台账' },
-      { path: '/operations', label: '领用归还' },
-      { path: '/approvals', label: '审批中心' },
-      { path: '/repairs', label: '维修管理' },
-      { path: '/scrap', label: '报废处置' },
-      { path: '/exchange', label: '以旧换新' },
-    ],
-  },
-  {
-    title: '库存与基础',
-    items: [
-      { path: '/stock', label: '库存物资' },
-      { path: '/basic/organizations', label: '组织管理' },
-      { path: '/basic/persons', label: '人员管理' },
-      { path: '/basic/categories', label: '资产分类' },
-      { path: '/basic/suppliers', label: '供应商' },
-      { path: '/basic/statuses', label: '状态定义' },
-      { path: '/basic/code-rules', label: '编码规则' },
-      { path: '/basic/stock-categories', label: '库存分类' },
-      { path: '/basic/depreciation', label: '折旧记录' },
-    ],
-  },
-  { title: '系统', items: [{ path: '/reports', label: '报表中心' }, { path: '/system', label: '系统管理' }] },
+  { title: '', items: [
+    { path: '/assets', label: '资产台账' },
+    { path: '/persons-card', label: '员工卡片' },
+    { path: '/public-search', label: '设备检索', external: true },
+    { path: '/assets/borrow', label: '资产借用' },
+    { path: '/assets/return', label: '资产归还' },
+    { path: '/approvals', label: '审批管理' },
+  ] },
+  { title: '业务管理', items: [
+    { path: '/assets/scrap', label: '资产报废' },
+    { path: '/repairs', label: '设备维修' },
+    { path: '/tool/exchange', label: '工具以旧换新' },
+    { path: '/stock/simple', label: '物资出入库' },
+    { path: '/warehouse', label: '废旧物资' },
+    { path: '/suppliers', label: '供应商管理' },
+  ] },
+  { title: '报表统计', items: [
+    { path: '/reports', label: '报表统计' },
+    { path: '/dashboard', label: '仪表盘' },
+  ] },
+  { title: '系统管理', admin: true, items: [
+    { path: '/system', label: '系统管理' },
+    { path: '/organizations', label: '组织架构' },
+    { path: '/code-rules', label: '编码规则' },
+    { path: '/users', label: '用户管理' },
+    { path: '/logs', label: '操作日志' },
+    { path: '/backup', label: '数据备份' },
+    { path: '/transactions', label: '变动记录' },
+    { path: '/system/init', label: '系统初始化' },
+  ] },
 ]
 
 const activePath = computed(() => route.path)
 const pageTitle = computed(() => route.meta.title || '资产管理系统')
+const visibleGroups = computed(() => groups.filter(g => !g.admin || userStore.profile?.role === 'admin'))
+
+function isActive(path) {
+  return activePath.value === path || (path !== '/' && activePath.value.startsWith(path + '/'))
+}
 
 onMounted(async () => {
   try {
@@ -62,9 +70,10 @@ onMounted(async () => {
   }
 })
 
-function navigate(path) {
+function navigate(path, external) {
   drawer.value = false
-  router.push(path)
+  if (external) window.open(path, '_blank')
+  else router.push(path)
 }
 
 async function submitPassword() {
@@ -89,14 +98,14 @@ async function doLogout() {
   <div class="layout">
     <aside class="sidebar">
       <div class="logo"><span class="logo-mark">▣</span><span>{{ userStore.systemName }}</span></div>
-      <nav v-for="group in groups" :key="group.title" class="nav-group">
-        <div class="nav-title">{{ group.title }}</div>
+      <nav v-for="group in visibleGroups" :key="group.title" class="nav-group">
+        <div v-if="group.title" class="nav-title">{{ group.title }}</div>
         <div
           v-for="item in group.items"
           :key="item.path"
           class="nav-item"
-          :class="{ active: activePath === item.path }"
-          @click="navigate(item.path)"
+          :class="{ active: isActive(item.path) }"
+          @click="navigate(item.path, item.external)"
         >{{ item.label }}</div>
       </nav>
     </aside>
@@ -127,9 +136,9 @@ async function doLogout() {
     <el-drawer v-model="drawer" direction="ltr" size="240px" :with-header="false">
       <div class="drawer-menu">
         <div class="logo"><span class="logo-mark">▣</span><span>{{ userStore.systemName }}</span></div>
-        <nav v-for="group in groups" :key="group.title" class="nav-group">
-          <div class="nav-title">{{ group.title }}</div>
-          <div v-for="item in group.items" :key="item.path" class="nav-item" :class="{ active: activePath === item.path }" @click="navigate(item.path)">{{ item.label }}</div>
+        <nav v-for="group in visibleGroups" :key="group.title" class="nav-group">
+          <div v-if="group.title" class="nav-title">{{ group.title }}</div>
+          <div v-for="item in group.items" :key="item.path" class="nav-item" :class="{ active: isActive(item.path) }" @click="navigate(item.path, item.external)">{{ item.label }}</div>
         </nav>
       </div>
     </el-drawer>

@@ -19,6 +19,30 @@
   --el-color-primary-dark-2: #123a8c;
 }
 
+html[data-theme='simple'], html[data-theme='standard'] {
+  --am-brand: #1e5eff;
+  --am-brand-dark: #123a8c;
+  --am-navy: #0f2e5c;
+  --am-bg: #f4f7fb;
+  --am-card: #ffffff;
+  --am-text: #1f2937;
+  --am-muted: #6b7280;
+  --am-line: #e5eaf2;
+}
+
+html[data-theme='business'] {
+  --am-brand: #0f8f6b;
+  --am-brand-dark: #0a664e;
+  --am-navy: #104b3a;
+  --am-bg: #f2f8f5;
+  --am-card: #ffffff;
+  --am-text: #1f2937;
+  --am-muted: #66736d;
+  --am-line: #dceae4;
+  --el-color-primary: #0f8f6b;
+  --el-color-primary-dark-2: #0a664e;
+}
+
 html[data-theme='dark'] {
   --am-brand: #6c9bff;
   --am-brand-dark: #9dbcff;

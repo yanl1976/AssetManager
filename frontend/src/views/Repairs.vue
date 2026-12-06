@@ -1,8 +1,10 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { assetApi, fileApi, operationApi } from '../api'
 
+const router = useRouter()
 const repairs = ref([])
 const assets = ref([])
 const loading = ref(false)
@@ -97,6 +99,9 @@ function assetLabel(id) {
 function resultLabel(value) {
   return { pending: '维修中', completed: '已完成', failed: '维修失败' }[value] || value || '-'
 }
+function typeLabel(value) {
+  return { '日常': '日常', '故障': '故障', '预防性': '预防性', '大修': '大修', daily: '日常', fault: '故障', preventive: '预防性', overhaul: '大修' }[value] || value || '-'
+}
 
 onMounted(() => { load(); loadAssets() })
 </script>
@@ -104,13 +109,17 @@ onMounted(() => { load(); loadAssets() })
 <template>
   <div class="am-page">
     <div class="am-card">
-      <div class="am-toolbar"><el-button v-perm="'repair_list'" type="primary" @click="openStart">资产送修</el-button><div class="spacer"></div><el-button @click="load">刷新</el-button></div>
+      <div class="am-toolbar">
+        <el-button v-perm="'repair_list'" type="primary" @click="router.push('/repairs/add')">新建维修</el-button>
+        <el-button v-perm="'repair_list'" @click="openStart">快速送修</el-button>
+        <div class="spacer"></div><el-button @click="load">刷新</el-button>
+      </div>
       <div v-if="loading" class="am-card"><el-skeleton :rows="5" animated /></div>
       <div v-else-if="!repairs.length" class="am-empty">暂无维修记录</div>
       <div v-else class="am-table-wrap">
         <el-table :data="repairs" stripe border>
           <el-table-column label="资产" min-width="170"><template #default="{ row }">{{ assetLabel(row.assetId) }}</template></el-table-column>
-          <el-table-column prop="repairType" label="类型" />
+          <el-table-column label="类型"><template #default="{ row }">{{ typeLabel(row.repairType) }}</template></el-table-column>
           <el-table-column prop="repairDate" label="维修日期" />
           <el-table-column prop="handler" label="经办人" />
           <el-table-column prop="repairCost" label="费用" />
@@ -120,7 +129,9 @@ onMounted(() => { load(); loadAssets() })
           <el-table-column label="附件" width="80"><template #default="{ row }">{{ row.attachments ? '有' : '-' }}</template></el-table-column>
           <el-table-column label="操作" width="130" fixed="right">
             <template #default="{ row }">
+              <el-button link type="primary" @click="router.push(`/repairs/view/${row.id}`)">详情</el-button>
               <el-button v-if="row.repairResult === 'pending'" v-perm="'repair_list'" link type="primary" @click="openFinish(row)">处理完成</el-button>
+              <el-button v-if="row.repairResult !== 'pending'" v-perm="'repair_list'" link type="warning" @click="router.push(`/repairs/add?asset_id=${row.assetId}`)">二次维修</el-button>
               <el-button v-perm="'repair_list'" link type="danger" @click="remove(row)">删除</el-button>
             </template>
           </el-table-column>
