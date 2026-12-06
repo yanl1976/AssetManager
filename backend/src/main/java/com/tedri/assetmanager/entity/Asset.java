@@ -1,5 +1,7 @@
 package com.tedri.assetmanager.entity;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.tedri.assetmanager.common.BaseEntity;
 import lombok.Data;
@@ -33,7 +35,9 @@ public class Asset extends BaseEntity {
     private String status;
     private Long statusId;
     private String location;
+    @TableField(updateStrategy = FieldStrategy.IGNORED)
     private String keeper;
+    @TableField(updateStrategy = FieldStrategy.IGNORED)
     private String dept;
     private String qrCode;
     private String barcode;

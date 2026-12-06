@@ -15,6 +15,8 @@ const orgs = ref([])
 const categories = ref([])
 const supplyInfo = ref({ prevId: null, nextId: null })
 const isManager = computed(() => ['admin', 'device_manager'].includes(userStore.profile?.role))
+const canRepair = computed(() => !['维修中', '已报废', '已处置'].includes(asset.value?.status))
+const canScrap = computed(() => !['已报废', '已处置'].includes(asset.value?.status))
 
 const borrowVisible = ref(false)
 const returnVisible = ref(false)
@@ -198,10 +200,10 @@ onMounted(load)
         <div class="am-card-title">⚡ 快捷操作</div>
         <div class="am-toolbar">
           <el-button v-if="isManager" @click="router.push(`/assets/edit/${asset.id}`)">✏️ 编辑资产</el-button>
-          <el-button @click="openBorrow">📥 资产借用</el-button>
-          <el-button @click="openReturn">📤 资产归还</el-button>
-          <el-button @click="openRepair">🔧 设备维修</el-button>
-          <el-button @click="openScrap">🗑️ 资产报废</el-button>
+          <el-button :disabled="asset?.status !== '在库'" @click="openBorrow">📥 资产借用</el-button>
+          <el-button :disabled="asset?.status !== '已借出'" @click="openReturn">📤 资产归还</el-button>
+          <el-button :disabled="!canRepair" @click="openRepair">🔧 设备维修</el-button>
+          <el-button :disabled="!canScrap" @click="openScrap">🗑️ 资产报废</el-button>
         </div>
       </div>
       <div class="am-card detail-section">

@@ -322,6 +322,8 @@ function statusStyle(status) {
   return { backgroundColor: fallback[0], color: fallback[1] }
 }
 function canTransfer(row) { return row.keeper && row.status === '已借出' }
+function canRepair(row) { return !['维修中', '已报废', '已处置'].includes(row.status) }
+function canScrap(row) { return !['已报废', '已处置'].includes(row.status) }
 function personOf(tx) {
   const t = tx.transactionType
   if (['借用', '转让', '维修领用'].includes(t)) return tx.toUser || '-'
@@ -603,9 +605,15 @@ onMounted(() => { loadOptions(); load() })
             <el-tooltip :disabled="detail.status === '在库'" content="仅「在库」资产可借用，已借出不可二次借出" placement="top">
               <span><el-button size="small" :disabled="detail.status !== '在库'" @click="openAction('borrow')">资产借用</el-button></span>
             </el-tooltip>
-            <el-button size="small" @click="openAction('return')">资产归还</el-button>
-            <el-button size="small" @click="openAction('repair')">设备维修</el-button>
-            <el-button size="small" @click="openAction('scrap')">资产报废</el-button>
+            <el-tooltip :disabled="detail.status === '已借出'" content="仅「已借出」资产可归还" placement="top">
+              <span><el-button size="small" :disabled="detail.status !== '已借出'" @click="openAction('return')">资产归还</el-button></span>
+            </el-tooltip>
+            <el-tooltip :disabled="canRepair(detail)" content="维修中 / 已报废 / 已处置不可送修" placement="top">
+              <span><el-button size="small" :disabled="!canRepair(detail)" @click="openAction('repair')">设备维修</el-button></span>
+            </el-tooltip>
+            <el-tooltip :disabled="canScrap(detail)" content="已报废 / 已处置不可再次报废" placement="top">
+              <span><el-button size="small" :disabled="!canScrap(detail)" @click="openAction('scrap')">资产报废</el-button></span>
+            </el-tooltip>
             <el-button v-if="canTransfer(detail)" v-perm="'asset_edit'" size="small" type="primary" @click="detailVisible = false; openTransfer(detail)">转让</el-button>
           </template>
         </div>
