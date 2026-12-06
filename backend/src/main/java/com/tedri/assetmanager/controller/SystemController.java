@@ -169,9 +169,24 @@ public class SystemController {
     @GetMapping("/logs")
     @PreAuthorize("hasRole('ADMIN')")
     public Result<IPage<SystemLog>> logs(@RequestParam(defaultValue = "1") long current,
-                                         @RequestParam(defaultValue = "20") long size) {
-        return Result.ok(logMapper.selectPage(new Page<>(current, size),
-                new LambdaQueryWrapper<SystemLog>().orderByDesc(SystemLog::getId)));
+                                         @RequestParam(defaultValue = "20") long size,
+                                         @RequestParam(required = false) String keyword) {
+        LambdaQueryWrapper<SystemLog> wrapper = new LambdaQueryWrapper<>();
+        if (keyword != null && !keyword.isBlank()) {
+            wrapper.and(w -> w.like(SystemLog::getUsername, keyword)
+                    .or().like(SystemLog::getAction, keyword)
+                    .or().like(SystemLog::getTargetName, keyword)
+                    .or().like(SystemLog::getDetail, keyword));
+        }
+        wrapper.orderByDesc(SystemLog::getId);
+        return Result.ok(logMapper.selectPage(new Page<>(current, size), wrapper));
+    }
+
+    @DeleteMapping("/logs")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<Void> clearLogs() {
+        logMapper.delete(new LambdaQueryWrapper<>());
+        return Result.ok();
     }
 
     @GetMapping("/configs")

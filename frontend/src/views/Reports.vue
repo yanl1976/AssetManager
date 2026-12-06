@@ -1,34 +1,31 @@
 <script setup>
-import { onMounted, ref } from 'vue'
-import { reportApi } from '../api'
-import OrgFilter from '../components/OrgFilter.vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { reportApi, genericApi } from '../api'
+import { useUserStore } from '../store/user'
 
-const orgId = ref(null)
-const overview = ref(null)
-const categories = ref([])
-const organizations = ref([])
-const loading = ref(false)
-const error = ref('')
+const router = useRouter()
+const userStore = useUserStore()
+const overview = ref({})
+const typeRows = ref([])
+const dep = ref({})
+const categoryRows = ref([])
+const statusRows = ref([])
+
+const total = computed(() => overview.value.total || 0)
+function pct(count) { return total.value ? (Number(count) / total.value * 100).toFixed(1) + '%' : '0%' }
 
 async function load() {
-  loading.value = true
-  error.value = ''
   try {
-    const [o, c, g] = await Promise.all([
-      reportApi.overview({ orgId: orgId.value || undefined }),
-      reportApi.byCategory({ orgId: orgId.value || undefined }),
-      reportApi.byOrganization(),
+    const [o, t, d, c] = await Promise.all([
+      reportApi.overview(), reportApi.byType(), reportApi.depreciation(), reportApi.byCategory(),
     ])
-    overview.value = o
-    categories.value = c || []
-    organizations.value = g || []
-  } catch (e) {
-    error.value = e.message || '加载失败'
-  } finally { loading.value = false }
-}
-
-function money(value) {
-  return Number(value || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    overview.value = o || {}
+    typeRows.value = t || []
+    dep.value = d || {}
+    categoryRows.value = c || []
+    statusRows.value = Object.entries(overview.value.byStatus || {}).map(([name, count]) => ({ name, count }))
+  } catch { /* 请求层已提示 */ }
 }
 
 onMounted(load)
@@ -36,36 +33,56 @@ onMounted(load)
 
 <template>
   <div class="am-page">
-    <div v-if="loading" class="am-card"><el-skeleton :rows="8" animated /></div>
-    <div v-else-if="error" class="am-card am-error">加载失败：{{ error }} <el-button link type="primary" @click="load">重试</el-button></div>
-    <template v-else-if="overview">
-      <div class="am-card">
-        <div class="am-toolbar"><div class="am-card-title">资产统计口径</div><div class="spacer"></div><OrgFilter v-model="orgId" width="180px" @change="load" /></div>
-        <el-descriptions :column="3" border>
-          <el-descriptions-item label="资产总数">{{ overview.assetCount }}</el-descriptions-item>
-          <el-descriptions-item label="原值合计">{{ money(overview.totalOriginalValue) }}</el-descriptions-item>
-          <el-descriptions-item label="净值合计">{{ money(overview.totalNetValue) }}</el-descriptions-item>
-          <el-descriptions-item label="已借出">{{ overview.borrowedCount }}</el-descriptions-item>
-          <el-descriptions-item label="已报废">{{ overview.scrappedCount }}</el-descriptions-item>
-          <el-descriptions-item label="库存预警">{{ overview.stockWarningCount }}</el-descriptions-item>
-        </el-descriptions>
-        <div class="am-muted" style="margin-top: 12px">口径：资产台账全量（含历史迁移数据）；金额单位=元；状态为台账当前状态。</div>
+    <div class="am-card">
+      <div class="am-toolbar"><div class="am-card-title">📈 资产报表统计</div><div class="spacer"></div><el-button @click="load">刷新</el-button></div>
+      <div class="stat-row">
+        <div class="stat-card"><div class="stat-label">资产总数</div><div class="stat-value">{{ total }}</div></div>
+        <div class="stat-card"><div class="stat-label">原值合计</div><div class="stat-value">{{ Number(overview.totalOriginal || 0).toFixed(2) }}</div></div>
+        <div class="stat-card"><div class="stat-label">净值合计</div><div class="stat-value">{{ Number(overview.totalNet || 0).toFixed(2) }}</div></div>
       </div>
-      <div class="am-chart-grid">
-        <div class="am-card"><div class="am-card-title">按资产分类</div>
-          <div v-if="!categories.length" class="am-empty">暂无数据</div>
-          <el-table v-else :data="categories" size="small" border><el-table-column prop="categoryName" label="分类" /><el-table-column prop="count" label="数量" width="100" /></el-table>
-        </div>
-        <div class="am-card"><div class="am-card-title">按所属组织</div>
-          <div v-if="!organizations.length" class="am-empty">暂无数据</div>
-          <el-table v-else :data="organizations" size="small" border><el-table-column prop="orgName" label="组织" /><el-table-column prop="count" label="数量" width="100" /></el-table>
-        </div>
-      </div>
-    </template>
+
+      <div class="am-card-title">📊 资产汇总</div>
+      <el-descriptions :column="3" border>
+        <el-descriptions-item label="资产总数">{{ overview.total || 0 }}</el-descriptions-item>
+        <el-descriptions-item label="采购金额合计">{{ Number(overview.totalPurchase || 0).toFixed(2) }}</el-descriptions-item>
+        <el-descriptions-item label="原值合计">{{ Number(overview.totalOriginal || 0).toFixed(2) }}</el-descriptions-item>
+        <el-descriptions-item label="净值合计">{{ Number(overview.totalNet || 0).toFixed(2) }}</el-descriptions-item>
+      </el-descriptions>
+
+      <div class="am-card-title" style="margin-top: 18px">📉 折旧与减值统计</div>
+      <el-descriptions :column="3" border>
+        <el-descriptions-item label="累计折旧">{{ Number(dep.totalDepreciation || 0).toFixed(2) }}</el-descriptions-item>
+        <el-descriptions-item label="已报废资产原值">{{ Number(dep.scrappedOriginal || 0).toFixed(2) }}</el-descriptions-item>
+        <el-descriptions-item label="已报废资产减值">{{ Number(dep.scrappedImpairment || 0).toFixed(2) }}</el-descriptions-item>
+      </el-descriptions>
+
+      <div class="am-card-title" style="margin-top: 18px">🏷️ 资产类型分布</div>
+      <el-table :data="typeRows" stripe border size="small">
+        <el-table-column prop="typeName" label="资产类型" />
+        <el-table-column prop="count" label="数量" />
+        <el-table-column label="占比"><template #default="{ row }">{{ pct(row.count) }}</template></el-table-column>
+      </el-table>
+
+      <div class="am-card-title" style="margin-top: 18px">📂 分类分布</div>
+      <el-table :data="categoryRows" stripe border size="small">
+        <el-table-column prop="categoryName" label="资产分类" />
+        <el-table-column prop="count" label="数量" />
+        <el-table-column label="占比"><template #default="{ row }">{{ pct(row.count) }}</template></el-table-column>
+      </el-table>
+
+      <div class="am-card-title" style="margin-top: 18px">📊 状态分布</div>
+      <el-table :data="statusRows" stripe border size="small">
+        <el-table-column prop="name" label="状态" />
+        <el-table-column prop="count" label="数量" />
+        <el-table-column label="占比"><template #default="{ row }">{{ pct(row.count) }}</template></el-table-column>
+      </el-table>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.am-chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-@media (max-width: 860px) { .am-chart-grid { grid-template-columns: 1fr; } }
+.stat-row { display: flex; gap: 12px; margin-bottom: 14px; }
+.stat-card { flex: 1; background: var(--am-bg); border: 1px solid var(--am-line); border-radius: 6px; padding: 12px 16px; }
+.stat-label { font-size: 12px; color: var(--am-muted); }
+.stat-value { font-size: 22px; font-weight: 700; margin-top: 4px; }
 </style>

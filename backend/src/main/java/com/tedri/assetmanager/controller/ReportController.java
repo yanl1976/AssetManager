@@ -96,6 +96,50 @@ public class ReportController {
         return Result.ok(rows);
     }
 
+    /** 资产类型分布（按分类的 assetType 字段聚合，旧系统 reports.html）。 */
+    @GetMapping("/by-type")
+    public Result<List<Map<String, Object>>> byType() {
+        Map<Long, String> typeNames = categoryMapper.selectList(null).stream()
+                .filter(c -> c.getAssetType() != null)
+                .collect(Collectors.toMap(AssetCategory::getId, AssetCategory::getAssetType, (a, b) -> a));
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (Asset asset : dataScope.visibleAssets()) {
+            String type = asset.getCategoryId() == null ? "未分类" : typeNames.getOrDefault(asset.getCategoryId(), "其它");
+            counts.merge(type, 1, Integer::sum);
+        }
+        List<Map<String, Object>> rows = new ArrayList<>();
+        counts.forEach((name, count) -> {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("typeName", name); row.put("count", count);
+            rows.add(row);
+        });
+        rows.sort((a, b) -> Integer.compare((Integer) b.get("count"), (Integer) a.get("count")));
+        return Result.ok(rows);
+    }
+
+    /** 折旧与减值统计（旧系统 reports.html）。 */
+    @GetMapping("/depreciation")
+    public Result<Map<String, Object>> depreciation() {
+        List<Asset> assets = dataScope.visibleAssets();
+        BigDecimal totalDepreciation = BigDecimal.ZERO;
+        BigDecimal scrappedOriginal = BigDecimal.ZERO;
+        BigDecimal scrappedNet = BigDecimal.ZERO;
+        for (Asset a : assets) {
+            BigDecimal original = a.getOriginalValue() == null ? BigDecimal.ZERO : a.getOriginalValue();
+            BigDecimal net = a.getNetValue() == null ? BigDecimal.ZERO : a.getNetValue();
+            totalDepreciation = totalDepreciation.add(a.getCurrentDepreciation() == null ? original.subtract(net) : a.getCurrentDepreciation());
+            if ("已报废".equals(a.getStatus())) {
+                scrappedOriginal = scrappedOriginal.add(original);
+                scrappedNet = scrappedNet.add(net);
+            }
+        }
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("totalDepreciation", totalDepreciation);
+        data.put("scrappedOriginal", scrappedOriginal);
+        data.put("scrappedImpairment", scrappedOriginal.subtract(scrappedNet));
+        return Result.ok(data);
+    }
+
     @GetMapping("/by-organization")
     public Result<List<Map<String, Object>>> byOrganization() {
         Map<Long, String> names = dataScope.visibleOrganizations().stream()

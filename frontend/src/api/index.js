@@ -66,6 +66,8 @@ export const organizationApi = {
 
 export const reportApi = {
   overview: (params) => request.get('/reports/overview', { params }),
+  byType: (params) => request.get('/reports/by-type', { params }),
+  depreciation: (params) => request.get('/reports/depreciation', { params }),
   byCategory: (params) => request.get('/reports/by-category', { params }),
   byOrganization: () => request.get('/reports/by-organization'),
 }
@@ -79,6 +81,7 @@ export const systemApi = {
   deleteUser: (id) => request.delete(`/system/users/${id}`),
   roles: () => request.get('/system/roles'),
   logs: (params) => request.get('/system/logs', { params }),
+  clearLogs: () => request.delete('/system/logs'),
   configs: () => request.get('/system/configs'),
   saveConfig: (data) => request.put('/system/configs', data),
   settings: () => request.get('/system/settings'),

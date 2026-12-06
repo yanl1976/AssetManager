@@ -1,226 +1,159 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { systemApi } from '../api'
+import { genericApi, systemApi } from '../api'
 import { useUserStore } from '../store/user'
 
-const userStore = useUserStore()
 const route = useRoute()
-const isAdmin = computed(() => userStore.profile.role === 'admin')
-const tab = ref(route.meta.tab || 'info')
+const router = useRouter()
+const userStore = useUserStore()
+const tab = ref('cards')
+const isAdmin = computed(() => userStore.profile?.role === 'admin')
 const info = ref({})
-const version = ref({})
-const users = ref([])
-const roles = ref([])
-const logs = ref([])
 const configs = ref([])
 const settings = ref([])
-const backups = ref([])
-const schedule = ref({ enabled: false, time: '02:00' })
-const loading = ref(false)
-const userDialog = ref(false)
-const userForm = ref({})
+const statuses = ref([])
+const statusVisible = ref(false)
+const statusForm = ref({})
+const codeRulesVisible = ref(false)
+const initVisible = ref(false)
+const initForm = ref({ password: '', items: [] })
+
+const entries = [
+  { icon: '🏗️', label: '组织架构', path: '/organizations' },
+  { icon: '🏷️', label: '资产分类', path: '/asset-categories' },
+  { icon: '📊', label: '资产状态', action: 'status' },
+  { icon: '📋', label: '变动记录', path: '/transactions' },
+  { icon: '⚙️', label: '用户管理', path: '/users' },
+  { icon: '💾', label: '数据备份', path: '/backup' },
+  { icon: '📑', label: '操作日志', path: '/logs' },
+  { icon: '🏷️', label: '编码规则', path: '/code-rules' },
+  { icon: '🗑️', label: '系统初始化', action: 'init' },
+]
+const initItems = [
+  { label: '资产数据', value: 'assets' }, { label: '变动记录数据', value: 'transactions' },
+  { label: '维修记录数据', value: 'repairs' }, { label: '报废申请', value: 'scrap' },
+  { label: '以旧换新', value: 'exchange' }, { label: '库存物资', value: 'stock' },
+  { label: '出入库记录', value: 'stock_records' }, { label: '人员数据', value: 'persons' },
+  { label: '组织架构数据', value: 'organizations' },
+  { label: '全部业务数据（保留用户和基础配置）', value: 'all' },
+]
 
 async function load() {
-  loading.value = true
   try {
-    const [i, v, r] = await Promise.all([systemApi.info(), systemApi.version(), systemApi.roles()])
-    info.value = i; version.value = v; roles.value = r || []
-    const rest = await Promise.allSettled([systemApi.users(), systemApi.logs({ current: 1, size: 50 }), systemApi.configs(), systemApi.settings(), systemApi.backups(), systemApi.backupSchedule()])
-    users.value = rest[0].status === 'fulfilled' ? rest[0].value : []
-    logs.value = rest[1].status === 'fulfilled' ? (rest[1].value.records || []) : []
-    configs.value = rest[2].status === 'fulfilled' ? rest[2].value : []
-    settings.value = rest[3].status === 'fulfilled' ? rest[3].value : []
-    backups.value = rest[4].status === 'fulfilled' ? rest[4].value : []
-    schedule.value = rest[5].status === 'fulfilled' ? rest[5].value : schedule.value
-  } catch (error) {
-    ElMessage.error(error.message || '加载失败')
-  } finally { loading.value = false }
-}
-
-function openUser(row) { userForm.value = row ? { ...row, password: '' } : { role: 'user', status: 'active' }; userDialog.value = true }
-
-async function saveUser() {
-  if (!userForm.value.username) { ElMessage.warning('用户名必填'); return }
-  try {
-    if (userForm.value.id) await systemApi.updateUser(userForm.value.id, userForm.value)
-    else await systemApi.createUser(userForm.value)
-    ElMessage.success('保存成功')
-    userDialog.value = false
-    load()
-  } catch (error) { ElMessage.error(error.message || '保存失败') }
-}
-
-async function removeUser(row) {
-  await ElMessageBox.confirm('确认删除该用户？', '提示', { type: 'warning' })
-  await systemApi.deleteUser(row.id)
-  ElMessage.success('已删除')
-  load()
-}
-
-async function saveConfig(row) {
-  try { await systemApi.saveConfig(row); ElMessage.success('已保存') }
-  catch (error) { ElMessage.error(error.message || '保存失败') }
-}
-
-async function saveSetting(row) {
-  try { await systemApi.saveSetting(row); ElMessage.success('已保存') }
-  catch (error) { ElMessage.error(error.message || '保存失败') }
-}
-
-async function saveDisplaySettings() {
-  try {
-    await Promise.all([
-      systemApi.saveSetting({ settingKey: 'theme', settingValue: userStore.theme }),
-      systemApi.saveSetting({ settingKey: 'page_size', settingValue: String(userStore.pageSize) }),
+    const [i, c, s, st] = await Promise.all([
+      systemApi.info(), systemApi.configs(), systemApi.settings(),
+      genericApi.list('asset-statuses').catch(() => []),
     ])
-    ElMessage.success('显示设置已保存')
-  } catch (error) { ElMessage.error(error.message || '保存失败') }
+    info.value = i || {}; configs.value = c || []; settings.value = s || []; statuses.value = st || []
+  } catch { /* 请求层已提示 */ }
 }
 
-async function createBackup() {
+function openEntry(e) {
+  if (e.action === 'status') { statusForm.value = {}; statusVisible.value = true }
+  else if (e.action === 'init') { initForm.value = { password: '', items: [] }; initVisible.value = true }
+  else if (e.path) router.push(e.path)
+}
+
+async function saveStatus() {
+  if (!statusForm.value.name) { ElMessage.warning('状态名称必填'); return }
   try {
-    const result = await systemApi.createBackup()
-    ElMessage.success(`备份完成：${result.fileName}（宿主机路径：${result.hostPath}）`)
-    load()
-  } catch (error) { ElMessage.error(error.message || '备份失败') }
+    if (statusForm.value.id) await genericApi.update('asset-statuses', statusForm.value.id, statusForm.value)
+    else await genericApi.create('asset-statuses', statusForm.value)
+    ElMessage.success('已保存'); statusVisible.value = false; load()
+  } catch (e) { ElMessage.error(e.message || '保存失败') }
 }
-
-async function downloadBackup(row) {
+async function removeStatus(row) {
+  await ElMessageBox.confirm('确认删除该状态？', '提示', { type: 'warning' })
+  try { await genericApi.remove('asset-statuses', row.id); ElMessage.success('已删除'); load() }
+  catch (e) { ElMessage.error(e.message || '删除失败') }
+}
+async function doInit() {
+  if (!isAdmin.value) { ElMessage.error('仅管理员可执行初始化'); return }
+  if (!initForm.value.password) { ElMessage.warning('请输入管理员密码'); return }
+  await ElMessageBox.confirm('初始化将清空所选业务数据且不可恢复，确认继续？', '警告', { type: 'warning' })
   try {
-    const blob = await systemApi.downloadBackup(row.fileName)
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = row.fileName
-    a.click()
-    URL.revokeObjectURL(url)
-  } catch (error) { ElMessage.error(error.message || '下载失败') }
+    await systemApi.systemInit(initForm.value)
+    ElMessage.success('初始化完成'); initVisible.value = false; load()
+  } catch (e) { ElMessage.error(e.message || '初始化失败') }
 }
 
-async function restoreBackup(row) {
-  await ElMessageBox.confirm(`确认用 ${row.fileName} 覆盖当前数据？此操作不可撤销。`, '危险操作', { type: 'warning' })
-  try {
-    const result = await systemApi.restoreBackup(row.fileName)
-    ElMessage.success(`恢复完成：${result.restoredTables} 表 / ${result.restoredRows} 行`)
-  } catch (error) { ElMessage.error(error.message || '恢复失败') }
-}
-
-async function removeBackup(row) {
-  await ElMessageBox.confirm(`确认删除备份 ${row.fileName}？`, '提示', { type: 'warning' })
-  try {
-    await systemApi.deleteBackup(row.fileName)
-    ElMessage.success('已删除')
-    load()
-  } catch (error) { ElMessage.error(error.message || '删除失败') }
-}
-
-async function saveSchedule() {
-  try {
-    await systemApi.saveBackupSchedule(schedule.value)
-    ElMessage.success('定时策略已保存')
-  } catch (error) { ElMessage.error(error.message || '保存失败') }
-}
-
-watch(() => route.meta.tab, (t) => { if (t) tab.value = t })
-
-onMounted(load)
+onMounted(() => { load(); if (route.meta.tab) tab.value = route.meta.tab })
 </script>
 
 <template>
   <div class="am-page">
-    <div v-if="loading" class="am-card"><el-skeleton :rows="6" animated /></div>
-    <div v-else class="am-card">
-      <el-tabs v-model="tab">
-        <el-tab-pane label="系统信息" name="info">
-          <el-descriptions :column="2" border>
-            <el-descriptions-item label="系统名称">{{ info.systemName }}</el-descriptions-item>
-            <el-descriptions-item label="版本">{{ version.version }}</el-descriptions-item>
-            <el-descriptions-item label="附件宿主机目录">{{ info.uploadHostDir }}</el-descriptions-item>
-            <el-descriptions-item label="备份宿主机目录">{{ info.backupHostDir }}</el-descriptions-item>
-          </el-descriptions>
-          <div class="am-muted" style="margin-top: 12px">界面展示的路径均为宿主机可访问路径，非容器内路径。</div>
-        </el-tab-pane>
-        <el-tab-pane label="用户与角色" name="users">
-          <div class="am-toolbar"><el-button v-if="isAdmin" type="primary" @click="openUser(null)">新增用户</el-button></div>
-          <el-table :data="users" stripe border size="small">
-            <el-table-column prop="username" label="用户名" />
-            <el-table-column prop="name" label="姓名" />
-            <el-table-column prop="role" label="角色" />
-            <el-table-column prop="status" label="状态" />
-            <el-table-column prop="manageOrgIds" label="组织范围" min-width="150" />
-            <el-table-column label="操作" width="130" v-if="isAdmin"><template #default="{ row }"><el-button link type="primary" @click="openUser(row)">编辑</el-button><el-button link type="danger" @click="removeUser(row)">删除</el-button></template></el-table-column>
-          </el-table>
-          <div class="am-card-title" style="margin-top: 18px">角色清单</div>
-          <el-table :data="roles" stripe border size="small"><el-table-column prop="name" label="角色" /><el-table-column prop="description" label="说明" /><el-table-column prop="permissions" label="权限" /></el-table>
-        </el-tab-pane>
-        <el-tab-pane label="配置与设置" name="configs">
-          <div class="am-toolbar">
-            <span>主题</span>
-            <el-select v-model="userStore.theme" style="width: 140px"><el-option label="简" value="simple" /><el-option label="商" value="business" /><el-option label="标" value="standard" /><el-option label="深色" value="dark" /></el-select>
-            <span>分页大小</span>
-            <el-input-number v-model="userStore.pageSize" :min="5" :max="200" style="width: 140px" />
-            <el-button v-if="isAdmin" @click="saveDisplaySettings">保存显示设置</el-button>
-          </div>
-          <div class="am-card-title">系统配置</div>
-          <el-table :data="configs" stripe border size="small">
-            <el-table-column prop="configKey" label="键" />
-            <el-table-column label="值" min-width="180"><template #default="{ row }"><el-input v-if="isAdmin" v-model="row.configValue" size="small" /><span v-else>{{ row.configValue }}</span></template></el-table-column>
-            <el-table-column prop="description" label="说明" />
-            <el-table-column label="操作" width="90" v-if="isAdmin"><template #default="{ row }"><el-button link type="primary" @click="saveConfig(row)">保存</el-button></template></el-table-column>
-          </el-table>
-          <div class="am-card-title" style="margin-top: 18px">系统设置</div>
-          <el-table :data="settings" stripe border size="small">
-            <el-table-column prop="settingKey" label="键" />
-            <el-table-column label="值" min-width="180"><template #default="{ row }"><el-input v-if="isAdmin" v-model="row.settingValue" size="small" /><span v-else>{{ row.settingValue }}</span></template></el-table-column>
-            <el-table-column label="操作" width="90" v-if="isAdmin"><template #default="{ row }"><el-button link type="primary" @click="saveSetting(row)">保存</el-button></template></el-table-column>
-          </el-table>
-        </el-tab-pane>
-        <el-tab-pane label="操作日志" name="logs">
-          <el-table :data="logs" stripe border size="small">
-            <el-table-column prop="createdAt" label="时间" width="170" /><el-table-column prop="username" label="用户" />
-            <el-table-column prop="action" label="动作" /><el-table-column prop="targetName" label="对象" />
-            <el-table-column prop="detail" label="详情" min-width="180" /><el-table-column prop="ipAddress" label="IP" />
-          </el-table>
-        </el-tab-pane>
-        <el-tab-pane label="备份" name="backups">
-          <div class="am-toolbar">
-            <el-button v-if="isAdmin" type="primary" @click="createBackup">立即备份</el-button>
-            <div class="spacer"></div>
-            <template v-if="isAdmin">
-              <el-switch v-model="schedule.enabled" active-text="定时备份" />
-              <el-time-picker v-model="schedule.time" format="HH:mm" value-format="HH:mm" placeholder="备份时间" style="width: 150px; margin: 0 10px" />
-              <el-button @click="saveSchedule">保存策略</el-button>
-            </template>
-          </div>
-          <div v-if="!backups.length" class="am-empty">暂无备份文件</div>
-          <el-table v-else :data="backups" stripe border size="small">
-            <el-table-column prop="fileName" label="文件名" min-width="200" /><el-table-column prop="hostPath" label="宿主机路径" min-width="260" />
-            <el-table-column prop="sizeBytes" label="大小(字节)" /><el-table-column prop="createdAt" label="创建时间" />
-            <el-table-column label="操作" width="180" v-if="isAdmin">
-              <template #default="{ row }">
-                <el-button link type="primary" @click="downloadBackup(row)">下载</el-button>
-                <el-button link type="warning" @click="restoreBackup(row)">恢复</el-button>
-                <el-button link type="danger" @click="removeBackup(row)">删除</el-button>
-              </template>
-            </el-table-column>
-          </el-table>
-        </el-tab-pane>
-      </el-tabs>
+    <div class="am-card">
+      <div class="am-toolbar"><div class="am-card-title">⚙️ 系统管理</div><div class="spacer"></div><el-button @click="load">刷新</el-button></div>
+
+      <div class="entry-grid">
+        <div v-for="e in entries" :key="e.label" class="entry-card" @click="openEntry(e)">
+          <div class="entry-icon">{{ e.icon }}</div><div class="entry-label">{{ e.label }}</div>
+        </div>
+      </div>
+
+      <div class="am-card-title" style="margin-top: 18px">系统信息</div>
+      <el-descriptions :column="2" border>
+        <el-descriptions-item label="系统名称">{{ info.systemName || '企业资产管理系统' }}</el-descriptions-item>
+        <el-descriptions-item label="版本">{{ info.version || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="当前用户">{{ userStore.profile?.name || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="角色">{{ userStore.profile?.role || '-' }}</el-descriptions-item>
+      </el-descriptions>
+
+      <template v-if="isAdmin">
+        <div class="am-card-title" style="margin-top: 18px">系统配置</div>
+        <el-table :data="configs" stripe border size="small">
+          <el-table-column prop="configKey" label="键" />
+          <el-table-column label="值" min-width="180"><template #default="{ row }"><el-input v-model="row.configValue" size="small" /></template></el-table-column>
+          <el-table-column prop="description" label="说明" />
+          <el-table-column label="操作" width="90"><template #default="{ row }"><el-button link type="primary" @click="systemApi.saveConfig(row).then(() => ElMessage.success('已保存'))">保存</el-button></template></el-table-column>
+        </el-table>
+        <div class="am-card-title" style="margin-top: 18px">系统设置</div>
+        <el-table :data="settings" stripe border size="small">
+          <el-table-column prop="settingKey" label="键" />
+          <el-table-column label="值" min-width="180"><template #default="{ row }"><el-input v-model="row.settingValue" size="small" /></template></el-table-column>
+          <el-table-column label="操作" width="90"><template #default="{ row }"><el-button link type="primary" @click="systemApi.saveSetting(row).then(() => ElMessage.success('已保存'))">保存</el-button></template></el-table-column>
+        </el-table>
+      </template>
     </div>
 
-    <el-dialog v-model="userDialog" title="用户编辑" width="520px">
-      <el-form :model="userForm" label-width="100px">
-        <el-form-item label="用户名"><el-input v-model="userForm.username" /></el-form-item>
-        <el-form-item label="姓名"><el-input v-model="userForm.name" /></el-form-item>
-        <el-form-item :label="userForm.id ? '新密码' : '初始密码'"><el-input v-model="userForm.password" type="password" show-password /></el-form-item>
-        <el-form-item label="角色"><el-select v-model="userForm.role" style="width: 100%"><el-option v-for="r in roles" :key="r.id" :label="r.name" :value="r.name" /></el-select></el-form-item>
-        <el-form-item label="状态"><el-select v-model="userForm.status" style="width: 100%"><el-option label="active" value="active" /><el-option label="disabled" value="disabled" /></el-select></el-form-item>
-        <el-form-item label="组织范围"><el-input v-model="userForm.manageOrgIds" placeholder="逗号分隔的ID" /></el-form-item>
-        <el-form-item label="分类范围"><el-input v-model="userForm.manageCategoryIds" placeholder="逗号分隔的ID" /></el-form-item>
+    <el-dialog v-model="statusVisible" title="资产状态管理" width="640px">
+      <div class="am-toolbar"><div class="spacer"></div><el-button type="primary" @click="statusForm = { backgroundColor: '#e2e6ea', textColor: '#000000', sortOrder: 0 }">新增状态</el-button></div>
+      <el-table :data="statuses" stripe border size="small">
+        <el-table-column type="index" label="序号" width="55" />
+        <el-table-column prop="name" label="状态名称" /><el-table-column prop="code" label="编码" />
+        <el-table-column label="颜色预览"><template #default="{ row }"><el-tag :style="{ background: row.backgroundColor, color: row.textColor }">{{ row.name }}</el-tag></template></el-table-column>
+        <el-table-column prop="sortOrder" label="排序" width="70" />
+        <el-table-column label="操作" width="130"><template #default="{ row }"><el-button link type="primary" @click="statusForm = { ...row }">编辑</el-button><el-button link type="danger" @click="removeStatus(row)">删除</el-button></template></el-table-column>
+      </el-table>
+      <el-divider />
+      <el-form :model="statusForm" label-width="90px" :inline="true">
+        <el-form-item label="状态名称 *"><el-input v-model="statusForm.name" style="width: 160px" /></el-form-item>
+        <el-form-item label="状态编码 *"><el-input v-model="statusForm.code" placeholder="如: INSTOCK" style="width: 160px" /></el-form-item>
+        <el-form-item label="描述"><el-input v-model="statusForm.description" style="width: 160px" /></el-form-item>
+        <el-form-item label="背景色"><el-color-picker v-model="statusForm.backgroundColor" /></el-form-item>
+        <el-form-item label="文字色"><el-color-picker v-model="statusForm.textColor" /></el-form-item>
+        <el-form-item label="排序"><el-input-number v-model="statusForm.sortOrder" :min="0" /></el-form-item>
       </el-form>
-      <template #footer><el-button @click="userDialog = false">取消</el-button><el-button type="primary" @click="saveUser">保存</el-button></template>
+      <template #footer><el-button @click="statusVisible = false">取消</el-button><el-button type="primary" @click="saveStatus">保存</el-button></template>
+    </el-dialog>
+
+    <el-dialog v-model="initVisible" title="系统初始化" width="560px">
+      <div class="am-error">仅管理员可执行；必须输入当前管理员密码确认。此操作不可恢复。</div>
+      <el-checkbox-group v-model="initForm.items">
+        <el-checkbox v-for="i in initItems" :key="i.value" :value="i.value" style="display: block; margin: 6px 0">{{ i.label }}</el-checkbox>
+      </el-checkbox-group>
+      <el-form label-width="100px" style="margin-top: 12px"><el-form-item label="管理员密码"><el-input v-model="initForm.password" type="password" /></el-form-item></el-form>
+      <template #footer><el-button @click="initVisible = false">取消</el-button><el-button type="danger" @click="doInit">确认初始化</el-button></template>
     </el-dialog>
   </div>
 </template>
+
+<style scoped>
+.entry-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin: 14px 0; }
+.entry-card { border: 1px solid var(--am-line); border-radius: 8px; padding: 18px 12px; text-align: center; cursor: pointer; }
+.entry-card:hover { border-color: var(--am-brand); background: rgba(31,78,121,.05); }
+.entry-icon { font-size: 28px; }
+.entry-label { margin-top: 8px; font-weight: 600; }
+</style>
