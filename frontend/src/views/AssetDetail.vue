@@ -68,12 +68,31 @@ async function searchPerson(kw) {
   if (!kw) { personResults.value = []; return }
   try { personResults.value = (await publicApi.search(kw)).persons || [] } catch { personResults.value = [] }
 }
-function pickPerson(p) { borrowForm.value.toUser = p.name; personResults.value = [] }
+function pickPerson(p) {
+  borrowForm.value.toUser = p.name
+  borrowForm.value.toDept = p.dept || p.orgName || ''
+  personResults.value = []
+}
+function personOf(tx) {
+  const t = tx.transactionType
+  if (t === '借用' || t === '转让' || t === '维修领用') return tx.toUser || '-'
+  if (t === '归还') return tx.fromUser || '-'
+  if (t === '送修' || t === '维修') return tx.fromUser || '-'
+  return tx.toUser || tx.fromUser || '-'
+}
+function deptOf(tx) {
+  const t = tx.transactionType
+  if (t === '借用' || t === '转让' || t === '维修领用') return tx.toDept
+  return tx.fromDept
+}
+function typeTag(t) {
+  return { '借用': 'primary', '归还': 'success', '转让': 'warning', '报废': 'danger', '送修': 'warning', '维修': 'info', '维修入库': 'success' }[t] || 'info'
+}
 
 async function doBorrow() {
   if (!borrowForm.value.toUser) { ElMessage.warning('请输入借用人'); return }
   try {
-    await operationApi.borrow({ assetId: asset.value.id, toUser: borrowForm.value.toUser, applyDate: borrowForm.value.borrowDate, remark: borrowForm.value.remark })
+    await operationApi.borrow({ assetId: asset.value.id, toUser: borrowForm.value.toUser, toDept: borrowForm.value.toDept, applyDate: borrowForm.value.borrowDate, remark: borrowForm.value.remark })
     ElMessage.success('借用已提交'); borrowVisible.value = false; load()
   } catch (e) { ElMessage.error(e.message || '借用失败') }
 }
@@ -181,13 +200,14 @@ onMounted(load)
       <div class="am-card detail-section">
         <div class="am-card-title">📜 变动记录</div>
         <el-table :data="transactions" stripe border size="small">
-          <el-table-column prop="applyDate" label="日期" />
-          <el-table-column prop="transactionType" label="类型" />
-          <el-table-column prop="fromStatus" label="原状态" />
-          <el-table-column prop="toStatus" label="新状态" />
-          <el-table-column prop="toUser" label="借用人" />
-          <el-table-column prop="handler" label="操作人" />
-          <el-table-column prop="remark" label="备注" />
+          <el-table-column label="日期" width="120"><template #default="{ row }">{{ row.handleDate || row.applyDate || '-' }}</template></el-table-column>
+          <el-table-column label="类型" width="100"><template #default="{ row }"><el-tag :type="typeTag(row.transactionType)" effect="dark" size="small">{{ row.transactionType }}</el-tag></template></el-table-column>
+          <el-table-column prop="fromStatus" label="原状态" width="100" />
+          <el-table-column prop="toStatus" label="新状态" width="100" />
+          <el-table-column label="借用人/归还人" min-width="120"><template #default="{ row }">{{ personOf(row) }}</template></el-table-column>
+          <el-table-column label="所在部门" min-width="130"><template #default="{ row }">{{ deptOf(row) || '-' }}</template></el-table-column>
+          <el-table-column prop="handler" label="操作人" width="110" />
+          <el-table-column prop="remark" label="备注" min-width="150" />
         </el-table>
       </div>
       <div class="am-card detail-section">
@@ -210,6 +230,7 @@ onMounted(load)
           <el-input v-model="borrowForm.toUser" placeholder="输入姓名搜索..." @input="searchPerson" />
           <div v-if="personResults.length" class="search-dropdown"><div v-for="p in personResults" :key="p.name" @click="pickPerson(p)">{{ p.name }} {{ p.dept || '' }}</div></div>
         </el-form-item>
+        <el-form-item label="所属部门"><el-input v-model="borrowForm.toDept" placeholder="选中借用人后自动带出" /></el-form-item>
         <el-form-item label="借用日期"><el-date-picker v-model="borrowForm.borrowDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item>
         <el-form-item label="备注"><el-input v-model="borrowForm.remark" placeholder="可选填写备注" /></el-form-item>
       </el-form>

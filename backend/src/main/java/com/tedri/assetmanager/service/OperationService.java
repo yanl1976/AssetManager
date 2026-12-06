@@ -234,7 +234,7 @@ public class OperationService {
                 AssetService.STATUS_ABANDONED, AssetService.STATUS_DISPOSED).contains(asset.getStatus())) {
             throw new BusinessException(ErrorCode.CONFLICT, "当前资产状态不可送修：" + asset.getStatus());
         }
-        assetService.setStatus(request.getAssetId(), AssetService.STATUS_REPAIRING,
+        assetService.setStatusKeepInfo(request.getAssetId(), AssetService.STATUS_REPAIRING,
                 "送修", request.getRepairDesc());
         AssetRepair repair = new AssetRepair();
         repair.setAssetId(request.getAssetId());
@@ -270,13 +270,18 @@ public class OperationService {
             repair.setAttachments(request.getAttachments());
         }
         repairMapper.updateById(repair);
-        if ("failed".equals(result)) return;
         Asset asset = assetService.requireScoped(repair.getAssetId());
+        if ("failed".equals(result)) {
+            // 旧系统语义：无法修复时写「维修」流水，人员-部门关联写入流水供追溯
+            assetService.setStatusKeepInfo(repair.getAssetId(), AssetService.STATUS_REPAIRING,
+                    "维修", "维修失败：" + (request.getRepairResultDesc() == null ? "" : request.getRepairResultDesc()));
+            return;
+        }
         boolean toUse = "return".equalsIgnoreCase(request.getAfterRepair())
                 && asset.getKeeper() != null && !asset.getKeeper().isBlank();
         assetService.finishRepair(repair.getAssetId(),
                 toUse ? AssetService.STATUS_IN_USE : AssetService.STATUS_IN_STOCK,
-                toUse ? "维修领用" : "维修入库", request.getRepairResultDesc(), toUse);
+                "维修", request.getRepairResultDesc(), toUse);
     }
 
     public void deleteRepair(Long id) {

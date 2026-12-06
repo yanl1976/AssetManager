@@ -30,6 +30,10 @@ public class SchemaMigrator implements ApplicationRunner {
                 "old_asset_ids VARCHAR(512)",
                 "new_item_ids VARCHAR(512)",
         });
+        migrations.put("asset_transaction", new String[]{
+                "from_dept VARCHAR(128)",
+                "to_dept VARCHAR(128)",
+        });
         try (Connection conn = dataSource.getConnection()) {
             DatabaseMetaData meta = conn.getMetaData();
             for (Map.Entry<String, String[]> entry : migrations.entrySet()) {

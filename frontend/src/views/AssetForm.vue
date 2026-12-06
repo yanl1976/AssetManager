@@ -41,6 +41,10 @@ function selectPerson(p) {
   form.value.keeper = p.name
   if (p.dept) form.value.dept = p.dept
 }
+function onKeeperChange(name) {
+  const p = persons.value.find(x => x.name === name)
+  if (p?.dept) form.value.dept = p.dept
+}
 function openPersonPopup() {
   const w = 800, h = 600
   window.open('/persons/select', 'personSelect', `width=${w},height=${h},scrollbars=yes,left=${(screen.width - w) / 2},top=${(screen.height - h) / 2}`)
@@ -131,7 +135,7 @@ async function save() {
           <el-input v-model="personKeyword" placeholder="搜索..." style="width: 150px" @keyup.enter="searchPerson" />
           <el-button link type="primary" @click="searchPerson">搜索</el-button>
           <el-button link type="primary" @click="openPersonPopup">弹窗选择</el-button>
-          <el-select v-model="form.keeper" filterable allow-create placeholder="选择或输入" style="width: 180px">
+          <el-select v-model="form.keeper" filterable allow-create placeholder="选择或输入" style="width: 180px" @change="onKeeperChange">
             <el-option v-for="k in keepers" :key="k" :label="k" :value="k" />
           </el-select>
         </el-form-item>

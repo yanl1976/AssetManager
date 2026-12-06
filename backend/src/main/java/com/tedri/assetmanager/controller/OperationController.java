@@ -125,6 +125,10 @@ public class OperationController {
                 if (hasAsset) w.in(AssetTransaction::getAssetId, kwAssetIds).or();
                 w.like(AssetTransaction::getTransactionType, keyword)
                         .or().like(AssetTransaction::getHandler, keyword)
+                        .or().like(AssetTransaction::getToUser, keyword)
+                        .or().like(AssetTransaction::getFromUser, keyword)
+                        .or().like(AssetTransaction::getToDept, keyword)
+                        .or().like(AssetTransaction::getFromDept, keyword)
                         .or().like(AssetTransaction::getRemark, keyword);
             });
         }

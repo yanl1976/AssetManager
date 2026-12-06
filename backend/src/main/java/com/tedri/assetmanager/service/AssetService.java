@@ -9,9 +9,11 @@ import com.tedri.assetmanager.dto.Requests;
 import com.tedri.assetmanager.entity.Asset;
 import com.tedri.assetmanager.entity.AssetCodeRule;
 import com.tedri.assetmanager.entity.AssetTransaction;
+import com.tedri.assetmanager.entity.Person;
 import com.tedri.assetmanager.mapper.AssetCodeRuleMapper;
 import com.tedri.assetmanager.mapper.AssetMapper;
 import com.tedri.assetmanager.mapper.AssetTransactionMapper;
+import com.tedri.assetmanager.mapper.PersonMapper;
 import com.tedri.assetmanager.security.DataScopeService;
 import com.tedri.assetmanager.security.LoginUser;
 import com.tedri.assetmanager.security.SecurityUtils;
@@ -35,14 +37,24 @@ public class AssetService {
     private final AssetMapper assetMapper;
     private final AssetTransactionMapper transactionMapper;
     private final AssetCodeRuleMapper codeRuleMapper;
+    private final PersonMapper personMapper;
     private final DataScopeService dataScope;
 
     public AssetService(AssetMapper assetMapper, AssetTransactionMapper transactionMapper,
-                        AssetCodeRuleMapper codeRuleMapper, DataScopeService dataScope) {
+                        AssetCodeRuleMapper codeRuleMapper, PersonMapper personMapper, DataScopeService dataScope) {
         this.assetMapper = assetMapper;
         this.transactionMapper = transactionMapper;
         this.codeRuleMapper = codeRuleMapper;
+        this.personMapper = personMapper;
         this.dataScope = dataScope;
+    }
+
+    /** 按姓名解析人员部门，迁移旧系统「使用人↔使用部门」关联（姓名字符串关联）。 */
+    public String resolveDept(String personName) {
+        if (personName == null || personName.isBlank()) return null;
+        Person person = personMapper.selectOne(new LambdaQueryWrapper<Person>()
+                .eq(Person::getName, personName.trim()).last("LIMIT 1"));
+        return person == null ? null : person.getDept();
     }
 
     public IPage<Asset> page(long current, long size, String keyword, String status, Long orgId, Long categoryId,
@@ -126,7 +138,10 @@ public class AssetService {
         tx.setFromOrg(request.getFromOrg() != null ? request.getFromOrg() : asset.getOrgId());
         tx.setToOrg(request.getToOrg());
         tx.setFromUser(asset.getKeeper());
+        tx.setFromDept(asset.getDept());
         tx.setToUser(request.getToUser());
+        tx.setToDept(request.getToDept() != null && !request.getToDept().isBlank()
+                ? request.getToDept() : resolveDept(request.getToUser()));
         tx.setApplyDate(request.getApplyDate() == null ? LocalDate.now() : request.getApplyDate());
         tx.setHandleDate(pending ? null : LocalDate.now());
         tx.setRemark(request.getRemark());
@@ -144,6 +159,7 @@ public class AssetService {
         AssetTransaction tx = newTx(asset.getId(), "归还", STATUS_BORROWED, STATUS_IN_STOCK, pending);
         tx.setFromOrg(asset.getOrgId());
         tx.setFromUser(asset.getKeeper());
+        tx.setFromDept(asset.getDept());
         tx.setHandler(operator());
         tx.setHandleDate(pending ? null : (request.getHandleDate() == null ? LocalDate.now() : request.getHandleDate()));
         tx.setRemark(request.getRemark());
@@ -160,7 +176,10 @@ public class AssetService {
         tx.setFromOrg(request.getFromOrg() != null ? request.getFromOrg() : asset.getOrgId());
         tx.setToOrg(request.getToOrg());
         tx.setFromUser(asset.getKeeper());
+        tx.setFromDept(asset.getDept());
         tx.setToUser(request.getToUser());
+        tx.setToDept(request.getToDept() != null && !request.getToDept().isBlank()
+                ? request.getToDept() : resolveDept(request.getToUser()));
         tx.setApplyDate(request.getApplyDate() == null ? LocalDate.now() : request.getApplyDate());
         tx.setHandleDate(pending ? null : LocalDate.now());
         tx.setRemark(request.getRemark());
@@ -197,17 +216,35 @@ public class AssetService {
 
     @Transactional(rollbackFor = Exception.class)
     public void setStatus(Long assetId, String status, String transactionType, String remark) {
-        finishRepair(assetId, status, transactionType, remark, false);
+        finishRepairInternal(assetId, status, transactionType, remark, false, null, null);
+    }
+
+    /** 状态变更但保留借用人/部门，并把人员-部门信息写入流水（维修场景）。 */
+    @Transactional(rollbackFor = Exception.class)
+    public void setStatusKeepInfo(Long assetId, String status, String transactionType, String remark) {
+        Asset asset = requireScoped(assetId);
+        finishRepairInternal(assetId, status, transactionType, remark, true, asset.getKeeper(), asset.getDept());
     }
 
     @Transactional(rollbackFor = Exception.class)
     public void finishRepair(Long assetId, String status, String transactionType, String remark, boolean keepKeeper) {
+        Asset asset = requireScoped(assetId);
+        finishRepairInternal(assetId, status, transactionType, remark, keepKeeper, keepKeeper ? asset.getKeeper() : null,
+                keepKeeper ? asset.getDept() : null);
+    }
+
+    private void finishRepairInternal(Long assetId, String status, String transactionType, String remark,
+                                      boolean keepKeeper, String fromUser, String fromDept) {
         Asset asset = requireScoped(assetId);
         String before = asset.getStatus();
         asset.setStatus(status);
         if (!keepKeeper) asset.setKeeper(null);
         assetMapper.updateById(asset);
         AssetTransaction tx = newTx(assetId, transactionType, before, status);
+        tx.setFromUser(fromUser);
+        tx.setFromDept(fromDept);
+        tx.setToUser(keepKeeper ? fromUser : null);
+        tx.setToDept(keepKeeper ? fromDept : null);
         tx.setApplyDate(LocalDate.now());
         tx.setHandleDate(LocalDate.now());
         tx.setRemark(remark);
@@ -289,6 +326,7 @@ public class AssetService {
         if ("借用".equals(type)) {
             asset.setStatus(tx.getToStatus());
             if (tx.getToUser() != null) asset.setKeeper(tx.getToUser());
+            if (tx.getToDept() != null) asset.setDept(tx.getToDept());
             if (tx.getToOrg() != null) asset.setOrgId(tx.getToOrg());
         } else if ("归还".equals(type)) {
             asset.setStatus(STATUS_IN_STOCK);
@@ -296,6 +334,7 @@ public class AssetService {
         } else if ("转让".equals(type)) {
             if (tx.getToOrg() != null) asset.setOrgId(tx.getToOrg());
             if (tx.getToUser() != null) asset.setKeeper(tx.getToUser());
+            if (tx.getToDept() != null) asset.setDept(tx.getToDept());
         }
         assetMapper.updateById(asset);
     }

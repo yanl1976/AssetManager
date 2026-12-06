@@ -1,11 +1,12 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { publicApi } from '../api'
+import { operationApi, publicApi } from '../api'
 
 const keyword = ref('')
 const persons = ref([])
 const selected = ref(null)
 const assets = ref([])
+const personTx = ref([])
 const loading = ref(false)
 
 async function search() {
@@ -19,8 +20,17 @@ async function search() {
 async function select(person) {
   selected.value = person
   try { assets.value = await publicApi.personAssets(person.name) } catch { assets.value = [] }
+  try { personTx.value = await operationApi.transactions({ keyword: person.name }) } catch { personTx.value = [] }
 }
 function printCard() { window.print() }
+function personOf(tx) {
+  const t = tx.transactionType
+  if (t === '借用' || t === '转让' || t === '维修领用') return tx.toUser || '-'
+  return tx.fromUser || tx.toUser || '-'
+}
+function personDept(tx) {
+  return (['借用', '转让', '维修领用'].includes(tx.transactionType) ? tx.toDept : tx.fromDept) || '-'
+}
 const stats = computed(() => ({ total: persons.value.length, withAssets: persons.value.filter(p => p.assetCount > 0).length, assets: persons.value.reduce((s, p) => s + (Number(p.assetCount) || 0), 0) }))
 </script>
 
@@ -62,6 +72,20 @@ const stats = computed(() => ({ total: persons.value.length, withAssets: persons
         <el-table-column prop="quantity" label="数量" />
         <el-table-column prop="registerDate" label="领用时间" />
         <el-table-column prop="status" label="状态" />
+      </el-table>
+      <div class="am-card-title" style="margin-top: 18px">📜 {{ selected.name }} 的变动记录（含维修）</div>
+      <div v-if="!personTx.length" class="am-empty">暂无变动记录</div>
+      <el-table v-else :data="personTx" stripe border size="small">
+        <el-table-column label="日期" width="120"><template #default="{ row }">{{ row.handleDate || row.applyDate || '-' }}</template></el-table-column>
+        <el-table-column prop="assetNo" label="资产编号" min-width="120" />
+        <el-table-column prop="assetName" label="资产名称" min-width="130" />
+        <el-table-column prop="transactionType" label="类型" width="90" />
+        <el-table-column prop="fromStatus" label="原状态" width="90" />
+        <el-table-column prop="toStatus" label="新状态" width="90" />
+        <el-table-column label="借用人/归还人" min-width="110"><template #default="{ row }">{{ personOf(row) }}</template></el-table-column>
+        <el-table-column label="所在部门" min-width="120"><template #default="{ row }">{{ personDept(row) }}</template></el-table-column>
+        <el-table-column prop="handler" label="操作人" width="100" />
+        <el-table-column prop="remark" label="备注" min-width="130" />
       </el-table>
     </div>
   </div>

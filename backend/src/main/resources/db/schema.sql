@@ -119,6 +119,7 @@ CREATE TABLE IF NOT EXISTS asset_transaction (
     transaction_type VARCHAR(64) NOT NULL,
     from_status VARCHAR(64), to_status VARCHAR(64),
     from_user VARCHAR(64), to_user VARCHAR(64),
+    from_dept VARCHAR(128), to_dept VARCHAR(128),
     from_org BIGINT, to_org BIGINT,
     apply_date DATE, handle_date DATE, handler VARCHAR(64), remark VARCHAR(512),
     status VARCHAR(32) DEFAULT 'completed',
