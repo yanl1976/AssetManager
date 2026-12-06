@@ -293,12 +293,23 @@ async function submitTransfer() {
 
 async function downloadExport() {
   const token = localStorage.getItem('am_token')
-  const response = await fetch(assetApi.exportUrl, { headers: { Authorization: `Bearer ${token}` } })
+  const params = new URLSearchParams()
+  const currentFilters = {
+    keyword: filters.keyword, status: filters.status, orgId: filters.orgId,
+    categoryId: filters.categoryId, dept: filters.dept, orgIds: filters.orgIds,
+  }
+  Object.entries(currentFilters).forEach(([key, value]) => {
+    if (value !== '' && value !== null && value !== undefined) params.set(key, String(value))
+  })
+  const query = params.toString()
+  const url = query ? `${assetApi.exportUrl}?${query}` : assetApi.exportUrl
+  const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } })
   if (!response.ok) { ElMessage.error('导出失败'); return }
   const blob = await response.blob()
   const link = document.createElement('a')
   link.href = URL.createObjectURL(blob)
-  link.download = '资产台账.csv'
+  const stamp = new Date().toISOString().slice(0, 10)
+  link.download = `资产台账_${stamp}.xlsx`
   link.click()
   URL.revokeObjectURL(link.href)
 }

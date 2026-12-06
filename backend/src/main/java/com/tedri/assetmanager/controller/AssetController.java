@@ -4,7 +4,12 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.tedri.assetmanager.common.BusinessException;
 import com.tedri.assetmanager.common.ErrorCode;
 import com.tedri.assetmanager.common.Result;
+import com.tedri.assetmanager.common.SimpleXlsx;
 import com.tedri.assetmanager.entity.Asset;
+import com.tedri.assetmanager.entity.AssetCategory;
+import com.tedri.assetmanager.entity.Organization;
+import com.tedri.assetmanager.mapper.AssetCategoryMapper;
+import com.tedri.assetmanager.mapper.OrganizationMapper;
 import com.tedri.assetmanager.service.AssetService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -35,14 +40,25 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/v1/assets")
 public class AssetController {
-    private static final List<String> CSV_COLUMNS = List.of(
-            "资产编号", "名称", "分类ID", "组织ID", "品牌", "型号", "规格",
-            "购置日期", "购置金额", "状态", "保管人", "部门");
+    private static final List<SimpleXlsx.Column> EXPORT_COLUMNS = List.of(
+            new SimpleXlsx.Column("资产编号", 18), new SimpleXlsx.Column("资产名称", 26),
+            new SimpleXlsx.Column("分类", 16), new SimpleXlsx.Column("组织", 20),
+            new SimpleXlsx.Column("品牌", 14), new SimpleXlsx.Column("型号", 18),
+            new SimpleXlsx.Column("规格", 20), new SimpleXlsx.Column("序列号", 18),
+            new SimpleXlsx.Column("领用人", 12), new SimpleXlsx.Column("使用部门", 18),
+            new SimpleXlsx.Column("存放位置", 20), new SimpleXlsx.Column("购置日期", 13),
+            new SimpleXlsx.Column("原值(元)", 14), new SimpleXlsx.Column("状态", 12),
+            new SimpleXlsx.Column("购置金额(元)", 14), new SimpleXlsx.Column("备注", 24));
 
     private final AssetService assetService;
+    private final AssetCategoryMapper categoryMapper;
+    private final OrganizationMapper organizationMapper;
 
-    public AssetController(AssetService assetService) {
+    public AssetController(AssetService assetService, AssetCategoryMapper categoryMapper,
+                           OrganizationMapper organizationMapper) {
         this.assetService = assetService;
+        this.categoryMapper = categoryMapper;
+        this.organizationMapper = organizationMapper;
     }
 
     @GetMapping("/page")
@@ -92,31 +108,52 @@ public class AssetController {
 
     @GetMapping("/export")
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_assets_export')")
-    public void export(HttpServletResponse response) throws IOException {
-        List<Asset> assets = assetService.allForExport();
-        StringBuilder builder = new StringBuilder();
-        builder.append(String.join(",", CSV_COLUMNS)).append('\n');
-        for (Asset asset : assets) {
-            List<String> row = new ArrayList<>();
-            row.add(asset.getAssetNo());
-            row.add(asset.getName());
-            row.add(String.valueOf(asset.getCategoryId() == null ? "" : asset.getCategoryId()));
-            row.add(String.valueOf(asset.getOrgId() == null ? "" : asset.getOrgId()));
-            row.add(asset.getBrand());
-            row.add(asset.getModel());
-            row.add(asset.getSpec());
-            row.add(asset.getPurchaseDate() == null ? "" : asset.getPurchaseDate().toString());
-            row.add(asset.getPurchasePrice() == null ? "" : asset.getPurchasePrice().toPlainString());
-            row.add(asset.getStatus());
-            row.add(asset.getKeeper());
-            row.add(asset.getDept());
-            builder.append(String.join(",", row.stream().map(AssetController::escape).toList())).append('\n');
+    public void export(HttpServletResponse response,
+                       @RequestParam(required = false) String keyword,
+                       @RequestParam(required = false) String status,
+                       @RequestParam(required = false) Long orgId,
+                       @RequestParam(required = false) Long categoryId,
+                       @RequestParam(required = false) String dept,
+                       @RequestParam(required = false) String brand,
+                       @RequestParam(required = false) String orgIds) throws IOException {
+        List<Asset> assets = assetService.exportList(keyword, status, orgId, categoryId, dept, brand, orgIds);
+        Map<Long, String> categoryNames = new HashMap<>();
+        for (AssetCategory c : categoryMapper.selectList(null)) categoryNames.put(c.getId(), c.getName());
+        Map<Long, String> orgNames = new HashMap<>();
+        for (Organization o : organizationMapper.selectList(null)) orgNames.put(o.getId(), o.getName());
+
+        StringBuilder subtitle = new StringBuilder("筛选条件：");
+        subtitle.append("关键字=").append(blank(keyword)).append("；状态=").append(blank(status))
+                .append("；分类=").append(blank(categoryNames.get(categoryId)))
+                .append("；组织=").append(blank(orgNames.get(orgId)))
+                .append("；部门=").append(blank(dept)).append("；品牌=").append(blank(brand))
+                .append("；导出时间=").append(java.time.LocalDateTime.now()
+                        .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")))
+                .append("；记录数=").append(assets.size());
+
+        List<List<Object>> rows = new ArrayList<>();
+        for (Asset a : assets) {
+            rows.add(List.of(
+                    a.getAssetNo(), a.getName(),
+                    categoryNames.getOrDefault(a.getCategoryId(), ""),
+                    orgNames.getOrDefault(a.getOrgId(), ""),
+                    a.getBrand(), a.getModel(), a.getSpec(), a.getSerialNo(),
+                    a.getKeeper(), a.getDept(), a.getLocation(),
+                    a.getPurchaseDate() == null ? "" : a.getPurchaseDate().toString(),
+                    a.getOriginalValue() == null ? BigDecimal.ZERO : a.getOriginalValue(),
+                    a.getStatus(),
+                    a.getPurchasePrice() == null ? BigDecimal.ZERO : a.getPurchasePrice(),
+                    a.getRemark()));
         }
-        response.setContentType("text/csv;charset=UTF-8");
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setHeader("Content-Disposition", "attachment; filename*=UTF-8''"
-                + URLEncoder.encode("资产台账.csv", StandardCharsets.UTF_8));
-        response.getOutputStream().write(new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF});
-        response.getOutputStream().write(builder.toString().getBytes(StandardCharsets.UTF_8));
+                + URLEncoder.encode("资产台账.xlsx", StandardCharsets.UTF_8));
+        SimpleXlsx.write(response.getOutputStream(), "资产台账", subtitle.toString(),
+                EXPORT_COLUMNS, rows, 12, "合计");
+    }
+
+    private static String blank(String value) {
+        return value == null || value.isBlank() ? "全部" : value;
     }
 
     @PostMapping("/import")

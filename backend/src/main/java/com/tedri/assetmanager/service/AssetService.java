@@ -84,8 +84,8 @@ public class AssetService {
         return org == null ? null : org.getName();
     }
 
-    public IPage<Asset> page(long current, long size, String keyword, String status, Long orgId, Long categoryId,
-                             String dept, String brand, String orgIds) {
+    private LambdaQueryWrapper<Asset> buildFilterWrapper(String keyword, String status, Long orgId, Long categoryId,
+                                                          String dept, String brand, String orgIds) {
         LambdaQueryWrapper<Asset> wrapper = new LambdaQueryWrapper<>();
         if (keyword != null && !keyword.isBlank()) {
             wrapper.and(w -> w.like(Asset::getAssetNo, keyword)
@@ -112,7 +112,19 @@ public class AssetService {
             else wrapper.in(Asset::getOrgId, ids);
         }
         wrapper.orderByDesc(Asset::getId);
-        return assetMapper.selectPage(new Page<>(current, size), wrapper);
+        return wrapper;
+    }
+
+    public IPage<Asset> page(long current, long size, String keyword, String status, Long orgId, Long categoryId,
+                             String dept, String brand, String orgIds) {
+        return assetMapper.selectPage(new Page<>(current, size),
+                buildFilterWrapper(keyword, status, orgId, categoryId, dept, brand, orgIds));
+    }
+
+    /** 按与列表页相同的过滤条件导出全部资产（不受分页限制）。 */
+    public java.util.List<Asset> exportList(String keyword, String status, Long orgId, Long categoryId,
+                                            String dept, String brand, String orgIds) {
+        return assetMapper.selectList(buildFilterWrapper(keyword, status, orgId, categoryId, dept, brand, orgIds));
     }
 
     public Asset require(Long id) {
