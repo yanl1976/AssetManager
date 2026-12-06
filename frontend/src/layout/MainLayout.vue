@@ -15,8 +15,8 @@ const passwordForm = ref({ oldPassword: '', newPassword: '' })
 
 const topItems = [
   { path: '/assets', label: '资产台账', icon: '📦' },
-  { path: '/persons-card', label: '员工卡片', icon: '🪪' },
-  { path: '/public-search', label: '设备检索', icon: '🔍', external: true },
+  { path: '/persons-card', label: '员工卡片', icon: '🪪', popup: 'personCard' },
+  { path: '/public-search', label: '设备检索', icon: '🔍', popup: 'equipSearch' },
   { path: '/assets/borrow', label: '资产借用', icon: '🤝' },
   { path: '/assets/return', label: '资产归还', icon: '↩️' },
   { path: '/approvals', label: '审批管理', icon: '✅' },
@@ -75,9 +75,15 @@ onMounted(async () => {
   }
 })
 
-function navigate(path, external) {
+function navigate(path, external, popup) {
   drawer.value = false
-  if (external) window.open(path, '_blank')
+  if (popup) {
+    const width = 800
+    const height = 600
+    const left = Math.max(0, (screen.width - width) / 2)
+    const top = Math.max(0, (screen.height - height) / 2)
+    window.open(path, popup, `width=${width},height=${height},scrollbars=yes,left=${left},top=${top}`)
+  } else if (external) window.open(path, '_blank')
   else router.push(path)
 }
 
@@ -121,7 +127,7 @@ async function doLogout() {
           :key="item.path"
           class="nav-item"
           :class="{ active: isActive(item.path) }"
-          @click="navigate(item.path, item.external)"
+          @click="navigate(item.path, item.external, item.popup)"
         ><span class="nav-icon">{{ item.icon }}</span>{{ item.label }}</div>
 
         <div class="nav-item menu-toggle" :class="{ active: isAnyActive(bizItems) }" @click="toggleGroup('biz')">
@@ -201,7 +207,7 @@ async function doLogout() {
             :key="item.path"
             class="nav-item"
             :class="{ active: isActive(item.path) }"
-            @click="navigate(item.path, item.external)"
+            @click="navigate(item.path, item.external, item.popup)"
           ><span class="nav-icon">{{ item.icon }}</span>{{ item.label }}</div>
 
           <div class="nav-item menu-toggle" :class="{ active: isAnyActive(bizItems) }" @click="toggleGroup('biz')">

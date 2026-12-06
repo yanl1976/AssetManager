@@ -5,6 +5,7 @@ const routes = [
   { path: '/login', name: 'Login', component: () => import('../views/Login.vue'), meta: { public: true } },
   { path: '/public-search', name: 'PublicSearch', component: () => import('../views/PublicSearch.vue'), meta: { public: true, title: '设备检索' } },
   { path: '/persons/select', name: 'PersonSelect', component: () => import('../views/PersonSelect.vue'), meta: { public: true, title: '选择员工' } },
+  { path: '/persons-card', name: 'PersonsCard', component: () => import('../views/PersonsCard.vue'), meta: { title: '员工卡片', standalone: true } },
   {
     path: '/',
     component: MainLayout,
@@ -16,7 +17,6 @@ const routes = [
       { path: 'assets/add', name: 'AssetAdd', component: () => import('../views/AssetForm.vue'), meta: { title: '新增资产', mode: 'add' } },
       { path: 'assets/edit/:id', name: 'AssetEdit', component: () => import('../views/AssetForm.vue'), meta: { title: '编辑资产', mode: 'edit' } },
       { path: 'assets/view/:id', name: 'AssetView', component: () => import('../views/AssetDetail.vue'), meta: { title: '资产详情' } },
-      { path: 'persons-card', name: 'PersonsCard', component: () => import('../views/PersonsCard.vue'), meta: { title: '员工卡片' } },
       { path: 'assets/borrow', name: 'AssetBorrow', component: () => import('../views/AssetBorrow.vue'), meta: { title: '资产借用' } },
       { path: 'assets/return', name: 'AssetReturn', component: () => import('../views/AssetReturn.vue'), meta: { title: '资产归还' } },
       { path: 'approvals', name: 'Approvals', component: () => import('../views/Approvals.vue'), meta: { title: '审批管理' } },
