@@ -60,17 +60,16 @@ async function loadOptions() {
     orgTree.value = tree || []
 
     const all = flattenOrgs(orgTree.value)
-    const roots = orgTree.value
+    // 旧系统 app.py:1336-1338：快速筛选按钮只取 org_type=GROUP / COMPANY，部门不进按钮
     const list = [{ key: 'all', name: '全部', ids: '' }]
-    for (const r of roots) {
-      const ids = flattenOrgs([r]).map(x => x.id).join(',')
-      list.push({ key: 'root-' + r.id, name: r.name, ids })
-      for (const child of (r.children || [])) {
-        list.push({ key: 'org-' + child.id, name: child.name, ids: flattenOrgs([child]).map(x => x.id).join(',') })
-      }
+    // 旧系统：集团(main_org_id)只筛总部自身 app.py:1290-1292；公司(org_id)只筛该公司
+    for (const o of all.filter(x => x.orgType === 'GROUP' || x.orgType === 'COMPANY')) {
+      list.push({ key: 'org-' + o.id, name: o.name, ids: String(o.id) })
     }
     quickOrgs.value = list
-    depts.value = [...new Set(all.map(o => o.name).filter(Boolean))]
+    // 旧系统 dept_orgs = DEPT + COMPANY（app.py:1341-1344），用于部门下拉
+    depts.value = all.filter(o => o.orgType === 'DEPT' || o.orgType === 'COMPANY')
+      .map(o => o.name).filter(Boolean)
   } catch { /* 已在请求层提示 */ }
 }
 
