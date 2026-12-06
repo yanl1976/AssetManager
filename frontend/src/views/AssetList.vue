@@ -15,8 +15,8 @@ const size = ref(12)
 const selectedIds = ref([])
 
 const dialogVisible = ref(false)
-const editing = ref(false)
 const form = ref({})
+const drawerEdit = ref(false)
 const detailVisible = ref(false)
 const detail = ref(null)
 const detailLoading = ref(false)
@@ -112,14 +112,7 @@ function reset() {
 }
 
 function openCreate() {
-  editing.value = false
   form.value = { status: '在库', quantity: 1 }
-  dialogVisible.value = true
-}
-
-async function openEdit(row) {
-  editing.value = true
-  form.value = { ...row }
   dialogVisible.value = true
 }
 
@@ -129,9 +122,8 @@ async function save() {
     return
   }
   try {
-    if (editing.value) await assetApi.update(form.value.id, form.value)
-    else await assetApi.create(form.value)
-    ElMessage.success('保存成功')
+    await assetApi.create(form.value)
+    ElMessage.success('新增成功')
     dialogVisible.value = false
     load()
   } catch (error) {
@@ -146,8 +138,10 @@ async function remove(row) {
   load()
 }
 
-function openDetail(row) {
+function openDetail(row, edit = false) {
   detail.value = { ...row }
+  drawerEdit.value = edit
+  if (edit) form.value = { ...row }
   detailVisible.value = true
   loadDetail()
 }
@@ -155,10 +149,56 @@ function openDetail(row) {
 async function loadDetail() {
   if (!detail.value?.id) return
   detailLoading.value = true
-  try { detail.value = await assetApi.get(detail.value.id) } catch { /* 请求层已提示 */ }
+  try {
+    const fresh = await assetApi.get(detail.value.id)
+    detail.value = fresh
+    if (drawerEdit.value) form.value = { ...fresh, ...(form.value || {}) }
+  } catch { /* 请求层已提示 */ }
   try { transactions.value = await operationApi.transactions({ assetId: detail.value.id }) } catch { transactions.value = [] }
   try { repairs.value = await operationApi.repairs({ assetId: detail.value.id }) } catch { repairs.value = [] }
   detailLoading.value = false
+}
+
+function startDrawerEdit() {
+  form.value = { ...detail.value }
+  drawerEdit.value = true
+}
+
+function cancelDrawerEdit() {
+  drawerEdit.value = false
+  form.value = {}
+  loadDetail()
+}
+
+async function closeDrawer() {
+  if (drawerEdit.value) {
+    try { await ElMessageBox.confirm('放弃当前修改并关闭抽屉？', '提示', { type: 'warning' }) }
+    catch { return }
+  }
+  drawerEdit.value = false
+  detailVisible.value = false
+}
+
+async function saveDrawerEdit() {
+  if (!form.value.assetNo || !form.value.name) { ElMessage.warning('资产编号与名称必填'); return }
+  try {
+    await assetApi.update(detail.value.id, form.value)
+    ElMessage.success('保存成功')
+    drawerEdit.value = false
+    await loadDetail()
+    load()
+  } catch (error) { ElMessage.error(error.message || '保存失败') }
+}
+
+async function queryKeeper(keyword, callback) {
+  if (!keyword) { callback([]); return }
+  try {
+    const data = await publicApi.search(keyword)
+    callback((data.persons || []).map(p => ({ ...p, value: p.name })))
+  } catch { callback([]) }
+}
+function pickKeeper(person) {
+  form.value.dept = person.dept || person.orgName || ''
 }
 
 function detailStep(delta) {
@@ -350,7 +390,7 @@ onMounted(() => { loadOptions(); load() })
           <el-table-column label="操作" width="260" fixed="right">
             <template #default="{ row }">
               <el-button size="small" type="info" @click="openDetail(row)">查看</el-button>
-              <el-button v-perm="'asset_edit'" size="small" type="warning" @click="openEdit(row)">编辑</el-button>
+              <el-button v-perm="'asset_edit'" size="small" type="warning" @click="openDetail(row, true)">编辑</el-button>
               <el-button v-if="canTransfer(row)" v-perm="'asset_edit'" size="small" type="primary" @click="openTransfer(row)">转让</el-button>
               <el-button v-if="userStore.profile?.role === 'admin'" size="small" type="danger" @click="remove(row)">删除</el-button>
             </template>
@@ -374,7 +414,7 @@ onMounted(() => { loadOptions(); load() })
       <el-button @click="router.push('/assets/scrap')">🗑 资产报废</el-button>
     </div>
 
-    <el-dialog v-model="dialogVisible" :title="editing ? '编辑资产' : '新增资产'" width="760px">
+    <el-dialog v-model="dialogVisible" title="新增资产" width="760px">
       <el-form :model="form" label-width="100px" :inline="true">
         <el-form-item label="资产编号"><el-input v-model="form.assetNo" style="width: 220px" /></el-form-item>
         <el-form-item label="名称"><el-input v-model="form.name" style="width: 220px" /></el-form-item>
@@ -413,22 +453,62 @@ onMounted(() => { loadOptions(); load() })
       <div v-if="detail" class="detail-drawer">
         <div class="drawer-head">
           <div>
-            <div class="drawer-title">📋 {{ detail.name || '资产详情' }}</div>
+            <div class="drawer-title">{{ drawerEdit ? '✏️ 编辑资产' : '📋 资产详情' }}</div>
             <div class="drawer-sub">
               <code>{{ detail.assetNo }}</code>
-              <span class="ledger-status" :style="statusStyle(detail.status)">{{ detail.status || '-' }}</span>
+              <strong>{{ detail.name || '-' }}</strong>
+              <span v-if="!drawerEdit" class="ledger-status" :style="statusStyle(detail.status)">{{ detail.status || '-' }}</span>
             </div>
           </div>
           <div class="drawer-head-actions">
-            <el-button v-if="detailIndex > 0" size="small" @click="detailStep(-1)">⬆️ 上一条</el-button>
-            <el-button v-if="detailIndex >= 0 && detailIndex < pageData.records.length - 1" size="small" @click="detailStep(1)">⬇️ 下一条</el-button>
-            <el-button v-if="isManager" size="small" type="warning" @click="detailVisible = false; openEdit(detail)">编辑</el-button>
-            <el-button size="small" @click="detailVisible = false">关闭</el-button>
+            <template v-if="!drawerEdit">
+              <el-button v-if="detailIndex > 0" size="small" @click="detailStep(-1)">⬆️ 上一条</el-button>
+              <el-button v-if="detailIndex >= 0 && detailIndex < pageData.records.length - 1" size="small" @click="detailStep(1)">⬇️ 下一条</el-button>
+              <el-button v-if="isManager" size="small" type="warning" @click="startDrawerEdit">编辑</el-button>
+            </template>
+            <el-button size="small" @click="closeDrawer">关闭</el-button>
           </div>
         </div>
 
         <div class="drawer-body">
-          <el-skeleton v-if="detailLoading" :rows="10" animated />
+          <el-skeleton v-if="detailLoading && !drawerEdit" :rows="10" animated />
+          <div v-else-if="drawerEdit" class="drawer-edit-form">
+            <el-form :model="form" label-width="88px" class="compact-edit-form">
+              <div class="drawer-section-title">📋 基本信息</div>
+              <el-row :gutter="10">
+                <el-col :span="8"><el-form-item label="资产编号"><el-input v-model="form.assetNo" disabled /></el-form-item></el-col>
+                <el-col :span="8"><el-form-item label="资产名称"><el-input v-model="form.name" /></el-form-item></el-col>
+                <el-col :span="8"><el-form-item label="设备分类"><el-select v-model="form.categoryId" clearable style="width: 100%"><el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" /></el-select></el-form-item></el-col>
+                <el-col :span="8"><el-form-item label="所属组织"><el-select v-model="form.orgId" clearable style="width: 100%"><el-option v-for="o in organizations" :key="o.id" :label="o.name" :value="o.id" /></el-select></el-form-item></el-col>
+                <el-col :span="8"><el-form-item label="品牌"><el-input v-model="form.brand" /></el-form-item></el-col>
+                <el-col :span="8"><el-form-item label="型号"><el-input v-model="form.model" /></el-form-item></el-col>
+                <el-col :span="8"><el-form-item label="规格"><el-input v-model="form.spec" /></el-form-item></el-col>
+                <el-col :span="8"><el-form-item label="序列号"><el-input v-model="form.serialNo" /></el-form-item></el-col>
+                <el-col :span="8"><el-form-item label="登记日期"><el-date-picker v-model="form.registerDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item></el-col>
+              </el-row>
+
+              <div class="drawer-section-title">👤 使用信息</div>
+              <el-row :gutter="10">
+                <el-col :span="8"><el-form-item label="状态"><el-select v-model="form.status" style="width: 100%"><el-option v-for="s in statuses" :key="s.id" :label="s.name" :value="s.name" /></el-select></el-form-item></el-col>
+                <el-col :span="8"><el-form-item label="领用人"><el-autocomplete v-model="form.keeper" :fetch-suggestions="queryKeeper" @select="pickKeeper" placeholder="输入姓名搜索" style="width: 100%" /></el-form-item></el-col>
+                <el-col :span="8"><el-form-item label="使用部门"><el-input v-model="form.dept" /></el-form-item></el-col>
+                <el-col :span="8"><el-form-item label="存放位置"><el-input v-model="form.location" /></el-form-item></el-col>
+                <el-col :span="8"><el-form-item label="固定资产编号"><el-input v-model="form.fixedAssetNumber" /></el-form-item></el-col>
+                <el-col :span="8"><el-form-item label="采购批次"><el-input v-model="form.batchNumber" /></el-form-item></el-col>
+              </el-row>
+
+              <div class="drawer-section-title">💰 财务信息</div>
+              <el-row :gutter="10">
+                <el-col :span="8"><el-form-item label="购置日期"><el-date-picker v-model="form.purchaseDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item></el-col>
+                <el-col :span="8"><el-form-item label="购置金额"><el-input-number v-model="form.purchasePrice" :min="0" :precision="2" style="width: 100%" /></el-form-item></el-col>
+                <el-col :span="8"><el-form-item label="原值"><el-input-number v-model="form.originalValue" :min="0" :precision="2" style="width: 100%" /></el-form-item></el-col>
+                <el-col :span="8"><el-form-item label="残值"><el-input-number v-model="form.residualValue" :min="0" :precision="2" style="width: 100%" /></el-form-item></el-col>
+                <el-col :span="8"><el-form-item label="净值"><el-input-number v-model="form.netValue" :min="0" :precision="2" style="width: 100%" /></el-form-item></el-col>
+                <el-col :span="8"><el-form-item label="折旧月数"><el-input-number v-model="form.depreciationMonths" :min="0" style="width: 100%" /></el-form-item></el-col>
+                <el-col :span="24"><el-form-item label="备注"><el-input v-model="form.remark" type="textarea" :rows="2" /></el-form-item></el-col>
+              </el-row>
+            </el-form>
+          </div>
           <div v-else class="detail-sections">
             <div class="drawer-section-title">📋 基本信息</div>
             <el-descriptions class="compact-desc" :column="3" border size="small">
@@ -506,11 +586,18 @@ onMounted(() => { loadOptions(); load() })
         </div>
 
         <div class="drawer-footer">
-          <el-button size="small" @click="openAction('borrow')">资产借用</el-button>
-          <el-button size="small" @click="openAction('return')">资产归还</el-button>
-          <el-button size="small" @click="openAction('repair')">设备维修</el-button>
-          <el-button size="small" @click="openAction('scrap')">资产报废</el-button>
-          <el-button v-if="canTransfer(detail)" v-perm="'asset_edit'" size="small" type="primary" @click="detailVisible = false; openTransfer(detail)">转让</el-button>
+          <template v-if="drawerEdit">
+            <el-button size="small" @click="cancelDrawerEdit">取消修改</el-button>
+            <div class="spacer"></div>
+            <el-button size="small" type="primary" @click="saveDrawerEdit">保存修改</el-button>
+          </template>
+          <template v-else>
+            <el-button size="small" @click="openAction('borrow')">资产借用</el-button>
+            <el-button size="small" @click="openAction('return')">资产归还</el-button>
+            <el-button size="small" @click="openAction('repair')">设备维修</el-button>
+            <el-button size="small" @click="openAction('scrap')">资产报废</el-button>
+            <el-button v-if="canTransfer(detail)" v-perm="'asset_edit'" size="small" type="primary" @click="detailVisible = false; openTransfer(detail)">转让</el-button>
+          </template>
         </div>
       </div>
     </el-drawer>
@@ -579,7 +666,10 @@ onMounted(() => { loadOptions(); load() })
 .compact-desc :deep(.el-descriptions__label) { width: 88px; min-width: 88px; color: var(--am-muted); }
 .compact-table :deep(.el-table__cell) { padding: 4px 0; }
 .compact-table :deep(.cell) { padding: 0 8px; white-space: nowrap; }
+.compact-edit-form :deep(.el-form-item) { margin-bottom: 10px; }
+.compact-edit-form :deep(.el-form-item__label) { color: var(--am-muted); }
 .drawer-footer { display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 18px; border-top: 1px solid var(--am-line); background: var(--am-card); }
+.drawer-footer .spacer { flex: 1; }
 .search-dropdown { border: 1px solid var(--am-line); border-radius: 4px; max-height: 150px; overflow: auto; background: var(--am-card); }
 .search-dropdown div { padding: 5px 10px; cursor: pointer; }
 .search-dropdown div:hover { background: var(--am-bg); }
