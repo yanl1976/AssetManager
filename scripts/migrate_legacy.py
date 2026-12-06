@@ -30,6 +30,22 @@ import sqlite3
 DEFAULT_DB = "E:/tedri_project/dev/asset/asset_manager/asset.db"
 REPORT_PATH = Path(__file__).resolve().parent.parent / "backups" / "migration_report.json"
 
+
+def hash_user_password(row: dict[str, Any]) -> str:
+    if str(row.get("username") or "").strip().lower() == "admin":
+        configured = os.environ.get("ASSET_ADMIN_PASSWORD")
+        if configured:
+            return bcrypt.hashpw(configured.encode("utf-8"), bcrypt.gensalt()).decode("ascii")
+    return hash_password(row.get("password"))
+
+
+def normalize_user_status(value: Any) -> str:
+    text = str(value if value is not None else "").strip().lower()
+    if text in {"0", "false", "disabled", "inactive", "停用", "禁用", "no", "n"}:
+        return "disabled"
+    return "active"
+
+
 # (新表, 旧表, entity_type, 列映射: 新列 -> 旧列或转换函数, 引用列: 新列 -> 目标 entity_type)
 SPECS: list[tuple[str, str, str, dict[str, Any], dict[str, str]]] = [
     ("organization", "organizations", "ORGANIZATION",
@@ -128,8 +144,8 @@ SPECS: list[tuple[str, str, str, dict[str, Any], dict[str, str]]] = [
     ("sys_role", "roles", "ROLE",
      {"name": "name", "description": "description", "permissions": "permissions"}, {}),
     ("sys_user", "users", "USER",
-     {"username": "username", "password": lambda r: hash_password(r.get("password")), "name": "name",
-      "org_id": "org_id", "role": "role", "status": "status", "manage_org_ids": "manage_org_ids",
+     {"username": "username", "password": hash_user_password, "name": "name",
+      "org_id": "org_id", "role": "role", "status": normalize_user_status, "manage_org_ids": "manage_org_ids",
       "manage_dept_ids": "manage_dept_ids", "manage_category_ids": "manage_category_ids",
       "manage_permissions": "manage_permissions", "manage_stock_categories": "manage_stock_categories"},
      {"org_id": "ORGANIZATION"}),
@@ -237,6 +253,13 @@ def build_values(row: dict[str, Any], columns: dict[str, Any], refs: dict[str, s
     return names, values
 
 
+CONFLICT_KEYS = {
+    "organization": "code", "asset_category": "code", "asset_status": "code",
+    "asset": "asset_no", "stock_item": "item_no", "sys_user": "username",
+    "sys_role": "name", "system_config": "config_key", "person": "job_number",
+}
+
+
 def upsert(cursor: Any, table: str, names: list[str], values: list[Any]) -> int:
     placeholders = ", ".join(["%s"] * len(names))
     updates = ", ".join(f"{name}=VALUES({name})" for name in names if name != "legacy_id")
@@ -244,7 +267,23 @@ def upsert(cursor: Any, table: str, names: list[str], values: list[Any]) -> int:
         f"INSERT INTO {table} ({', '.join(names)}) VALUES ({placeholders}) "
         f"ON DUPLICATE KEY UPDATE {updates}", values)
     cursor.execute(f"SELECT id FROM {table} WHERE legacy_id=%s", (values[0],))
-    return int(cursor.fetchone()[0])
+    found = cursor.fetchone()
+    if found is not None:
+        return int(found[0])
+    # 业务唯一键先冲突（例如初始化创建的 admin 角色/用户），回查被更新的行并补 legacy_id
+    fallback_id = cursor.lastrowid
+    conflict_key = CONFLICT_KEYS.get(table)
+    if not fallback_id and conflict_key and conflict_key in names:
+        cursor.execute(f"SELECT id FROM {table} WHERE {conflict_key}=%s AND deleted=0 LIMIT 1",
+                       (values[names.index(conflict_key)],))
+        found = cursor.fetchone()
+        fallback_id = found[0] if found else None
+    if not fallback_id:
+        raise RuntimeError(f"cannot resolve id after upsert on {table} legacy_id={values[0]}")
+    fallback_id = int(fallback_id)
+    cursor.execute(f"UPDATE {table} SET legacy_id=%s WHERE id=%s AND legacy_id IS NULL",
+                   (values[0], fallback_id))
+    return fallback_id
 
 
 def create_orphan_placeholders(cursor: Any, sqlite: Any, mapping: dict[tuple[str, int], int],
@@ -260,7 +299,8 @@ def create_orphan_placeholders(cursor: Any, sqlite: Any, mapping: dict[tuple[str
     ]
     asset_ids: set[int] = set()
     for query in asset_queries:
-        asset_ids.update(int(row[0]) for row in sqlite.execute(query))
+        asset_ids.update(int(row[0]) for row in sqlite.execute(query)
+                         if str(row[0]).strip().isdigit())
 
     item_queries = [
         "SELECT DISTINCT item_id AS ref_id FROM stock_records WHERE item_id IS NOT NULL AND item_id NOT IN (SELECT id FROM stock_items)",
@@ -268,7 +308,8 @@ def create_orphan_placeholders(cursor: Any, sqlite: Any, mapping: dict[tuple[str
     ]
     item_ids: set[int] = set()
     for query in item_queries:
-        item_ids.update(int(row[0]) for row in sqlite.execute(query))
+        item_ids.update(int(row[0]) for row in sqlite.execute(query)
+                        if str(row[0]).strip().isdigit())
 
     for legacy_id in sorted(asset_ids):
         names = ["legacy_id", "asset_no", "name", "status", "deleted", "created_at", "updated_at"]
