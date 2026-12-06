@@ -247,6 +247,45 @@ def upsert(cursor: Any, table: str, names: list[str], values: list[Any]) -> int:
     return int(cursor.fetchone()[0])
 
 
+def create_orphan_placeholders(cursor: Any, sqlite: Any, mapping: dict[tuple[str, int], int],
+                               track: Track) -> tuple[int, int]:
+    """为引用了已删除主体的历史流水建立软删占位记录，避免历史数据丢失。"""
+    asset_queries = [
+        "SELECT DISTINCT asset_id AS ref_id FROM asset_transactions WHERE asset_id IS NOT NULL AND asset_id NOT IN (SELECT id FROM assets)",
+        "SELECT DISTINCT asset_id AS ref_id FROM asset_repairs WHERE asset_id IS NOT NULL AND asset_id NOT IN (SELECT id FROM assets)",
+        "SELECT DISTINCT asset_id AS ref_id FROM scrap_applications WHERE asset_id IS NOT NULL AND asset_id NOT IN (SELECT id FROM assets)",
+        "SELECT DISTINCT asset_id AS ref_id FROM depreciation_records WHERE asset_id IS NOT NULL AND asset_id NOT IN (SELECT id FROM assets)",
+        "SELECT DISTINCT old_asset_id AS ref_id FROM tool_exchange WHERE old_asset_id IS NOT NULL AND old_asset_id NOT IN (SELECT id FROM assets)",
+        "SELECT DISTINCT new_asset_id AS ref_id FROM tool_exchange WHERE new_asset_id IS NOT NULL AND new_asset_id NOT IN (SELECT id FROM assets)",
+    ]
+    asset_ids: set[int] = set()
+    for query in asset_queries:
+        asset_ids.update(int(row[0]) for row in sqlite.execute(query))
+
+    item_queries = [
+        "SELECT DISTINCT item_id AS ref_id FROM stock_records WHERE item_id IS NOT NULL AND item_id NOT IN (SELECT id FROM stock_items)",
+        "SELECT DISTINCT new_item_id AS ref_id FROM tool_exchange WHERE new_item_id IS NOT NULL AND new_item_id NOT IN (SELECT id FROM stock_items)",
+    ]
+    item_ids: set[int] = set()
+    for query in item_queries:
+        item_ids.update(int(row[0]) for row in sqlite.execute(query))
+
+    for legacy_id in sorted(asset_ids):
+        names = ["legacy_id", "asset_no", "name", "status", "deleted", "created_at", "updated_at"]
+        values = [legacy_id, f"ORPHAN-A-{legacy_id}", "历史资产（迁移占位）", "已处置", 1,
+                  "2026-01-01 00:00:00", "2026-01-01 00:00:00"]
+        mapping[("ASSET", legacy_id)] = upsert(cursor, "asset", names, values)
+    for legacy_id in sorted(item_ids):
+        names = ["legacy_id", "item_no", "name", "deleted", "created_at", "updated_at"]
+        values = [legacy_id, f"ORPHAN-I-{legacy_id}", "历史物资（迁移占位）", 1,
+                  "2026-01-01 00:00:00", "2026-01-01 00:00:00"]
+        mapping[("STOCK_ITEM", legacy_id)] = upsert(cursor, "stock_item", names, values)
+
+    if asset_ids or item_ids:
+        track.warn(f"orphan_placeholders: asset={len(asset_ids)}, stock_item={len(item_ids)}")
+    return len(asset_ids), len(item_ids)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="迁移旧资产库到 MySQL 8")
     parser.add_argument("--db-path", default=os.environ.get("LEGACY_DB_PATH", DEFAULT_DB))
@@ -277,6 +316,9 @@ def main() -> None:
             charset="utf8mb4", autocommit=False)
         cursor = mysql.cursor()
         cursor.execute("SET SESSION sql_mode=''")
+        placeholder_assets, placeholder_items = create_orphan_placeholders(cursor, sqlite, mapping, track)
+        report["orphanPlaceholders"] = {"asset": placeholder_assets, "stockItem": placeholder_items}
+        mysql.commit()
 
     for new_table, old_table, entity_type, columns, refs in SPECS:
         rows = [dict(r) for r in sqlite.execute(f'SELECT * FROM "{old_table}" ORDER BY id')]
@@ -295,7 +337,7 @@ def main() -> None:
                 stats["updated" if existing else "inserted"] += 1
             except Exception as exc:  # 单表失败继续，最终按错误数中止
                 stats["skipped"] += 1
-                track.error(f"{old_table}:{row['id']}: {type(exc).__name__}")
+                track.error(f"{old_table}:{row['id']}: {type(exc).__name__}: {str(exc)[:180]}")
         if mysql:
             mysql.commit()
 
