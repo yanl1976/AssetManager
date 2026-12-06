@@ -2,105 +2,49 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { assetApi, fileApi, operationApi } from '../api'
+import { assetApi, operationApi, publicApi } from '../api'
+import { useUserStore } from '../store/user'
 
 const router = useRouter()
+const userStore = useUserStore()
 const repairs = ref([])
 const assets = ref([])
 const loading = ref(false)
-const startVisible = ref(false)
-const finishVisible = ref(false)
-const uploadTarget = ref('start')
-const form = ref({})
-const finishForm = ref({})
-const uploadHeaders = computed(() => ({ Authorization: `Bearer ${localStorage.getItem('am_token') || ''}` }))
+const keyword = ref('')
+const statusFilter = ref('')
+const searchResults = ref([])
+const isManager = computed(() => ['admin', 'device_manager'].includes(userStore.profile?.role))
+const isAdmin = computed(() => userStore.profile?.role === 'admin')
 
 async function load() {
   loading.value = true
-  try {
-    repairs.value = await operationApi.repairs({})
-  } catch {
-    repairs.value = []
-  } finally {
-    loading.value = false
-  }
+  try { repairs.value = await operationApi.repairs({}) } catch { repairs.value = [] } finally { loading.value = false }
 }
-
 async function loadAssets() {
-  try {
-    const data = await assetApi.page({ current: 1, size: 200 })
-    assets.value = data.records || []
-  } catch { /* 已在请求层提示 */ }
+  try { assets.value = (await assetApi.page({ current: 1, size: 300 })).records || [] } catch { /* 忽略 */ }
+}
+function assetLabel(id) {
+  const a = assets.value.find(x => String(x.id) === String(id))
+  return a ? `${a.assetNo} ${a.name}` : String(id || '-')
+}
+function statusText(s) { return { pending: '维修中', completed: '已完成', failed: '维修失败' }[s] || s || '-' }
+function statusType(s) { return { pending: 'warning', completed: 'success', failed: 'danger' }[s] || 'info' }
+function resultFilter(r) {
+  const label = { pending: '维修中', completed: '已完成', failed: '维修失败' }
+  const map = { '待维修': 'pending', '维修中': 'pending', '已完成': 'completed', '维修失败': 'failed' }
+  return !statusFilter.value || label[r.repairResult] === statusFilter.value || r.repairResult === map[statusFilter.value]
 }
 
-function openStart() {
-  uploadTarget.value = 'start'
-  form.value = { attachments: '' }
-  startVisible.value = true
+async function searchAsset() {
+  if (!keyword.value) { searchResults.value = []; return }
+  try { searchResults.value = (await publicApi.search(keyword.value)).assets || [] } catch { searchResults.value = [] }
 }
-
-function openFinish(row) {
-  uploadTarget.value = 'finish'
-  finishForm.value = {
-    id: row.id,
-    repairResult: 'completed',
-    afterRepair: 'storage',
-    attachments: row.attachments || '',
-    repairCost: row.repairCost,
-  }
-  finishVisible.value = true
-}
-
-function onUpload(response) {
-  if (response?.code !== 0) {
-    ElMessage.error(response?.message || '上传失败')
-    return
-  }
-  const target = uploadTarget.value === 'finish' ? finishForm : form
-  target.value.attachments = [target.value.attachments, response.data.hostPath].filter(Boolean).join(',')
-  ElMessage.success('附件已上传')
-}
-
-async function submitStart() {
-  if (!form.value.assetId) { ElMessage.warning('请选择资产'); return }
-  try {
-    await operationApi.startRepair(form.value)
-    ElMessage.success('已送修')
-    startVisible.value = false
-    await Promise.all([load(), loadAssets()])
-  } catch (error) {
-    ElMessage.error(error.message || '送修失败')
-  }
-}
-
-async function submitFinish() {
-  try {
-    await operationApi.finishRepair(finishForm.value)
-    ElMessage.success('维修处理已提交')
-    finishVisible.value = false
-    await Promise.all([load(), loadAssets()])
-  } catch (error) {
-    ElMessage.error(error.message || '提交失败')
-  }
-}
+function pickAsset(a) { router.push(`/repairs/add?asset_id=${a.id}`) }
 
 async function remove(row) {
   await ElMessageBox.confirm('确认删除该维修记录？', '提示', { type: 'warning' })
-  await operationApi.deleteRepair(row.id)
-  ElMessage.success('已删除')
-  load()
-}
-
-function assetLabel(id) {
-  const asset = assets.value.find(a => String(a.id) === String(id))
-  return asset ? `${asset.assetNo} ${asset.name}` : String(id)
-}
-
-function resultLabel(value) {
-  return { pending: '维修中', completed: '已完成', failed: '维修失败' }[value] || value || '-'
-}
-function typeLabel(value) {
-  return { '日常': '日常', '故障': '故障', '预防性': '预防性', '大修': '大修', daily: '日常', fault: '故障', preventive: '预防性', overhaul: '大修' }[value] || value || '-'
+  try { await operationApi.deleteRepair(row.id); ElMessage.success('已删除'); load() }
+  catch (e) { ElMessage.error(e.message || '删除失败') }
 }
 
 onMounted(() => { load(); loadAssets() })
@@ -110,81 +54,43 @@ onMounted(() => { load(); loadAssets() })
   <div class="am-page">
     <div class="am-card">
       <div class="am-toolbar">
-        <el-button v-perm="'repair_list'" type="primary" @click="router.push('/repairs/add')">新建维修</el-button>
-        <el-button v-perm="'repair_list'" @click="openStart">快速送修</el-button>
+        <div class="am-card-title">🔧 设备维修管理</div><div class="spacer"></div>
+        <el-button v-if="isManager" type="primary" @click="router.push('/repairs/add')">新建维修</el-button>
+      </div>
+      <div class="am-toolbar">
+        <el-input v-model="keyword" placeholder="输入资产编号搜索" style="width: 240px" @keyup.enter="searchAsset" />
+        <el-button @click="searchAsset">搜索</el-button>
+        <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width: 160px">
+          <el-option label="待维修" value="待维修" /><el-option label="维修中" value="维修中" />
+          <el-option label="已完成" value="已完成" /><el-option label="维修失败" value="维修失败" />
+        </el-select>
         <div class="spacer"></div><el-button @click="load">刷新</el-button>
       </div>
-      <div v-if="loading" class="am-card"><el-skeleton :rows="5" animated /></div>
-      <div v-else-if="!repairs.length" class="am-empty">暂无维修记录</div>
-      <div v-else class="am-table-wrap">
-        <el-table :data="repairs" stripe border>
-          <el-table-column label="资产" min-width="170"><template #default="{ row }">{{ assetLabel(row.assetId) }}</template></el-table-column>
-          <el-table-column label="类型"><template #default="{ row }">{{ typeLabel(row.repairType) }}</template></el-table-column>
-          <el-table-column prop="repairDate" label="维修日期" />
-          <el-table-column prop="handler" label="经办人" />
-          <el-table-column prop="repairCost" label="费用" />
-          <el-table-column prop="repairVendor" label="维修单位" />
-          <el-table-column label="结果" width="110"><template #default="{ row }"><el-tag :type="row.repairResult === 'completed' ? 'success' : row.repairResult === 'failed' ? 'danger' : 'warning'">{{ resultLabel(row.repairResult) }}</el-tag></template></el-table-column>
-          <el-table-column prop="repairCompleteDate" label="完成日期" />
-          <el-table-column label="附件" width="80"><template #default="{ row }">{{ row.attachments ? '有' : '-' }}</template></el-table-column>
-          <el-table-column label="操作" width="130" fixed="right">
-            <template #default="{ row }">
-              <el-button link type="primary" @click="router.push(`/repairs/view/${row.id}`)">详情</el-button>
-              <el-button v-if="row.repairResult === 'pending'" v-perm="'repair_list'" link type="primary" @click="openFinish(row)">处理完成</el-button>
-              <el-button v-if="row.repairResult !== 'pending'" v-perm="'repair_list'" link type="warning" @click="router.push(`/repairs/add?asset_id=${row.assetId}`)">二次维修</el-button>
-              <el-button v-perm="'repair_list'" link type="danger" @click="remove(row)">删除</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
+      <div v-if="searchResults.length" class="search-dropdown">
+        <div v-for="a in searchResults" :key="a.id" @click="pickAsset(a)">{{ a.assetNo }} {{ a.name }}</div>
       </div>
+      <el-table :data="repairs.filter(resultFilter)" stripe border>
+        <el-table-column prop="assetNo" label="资产编号" min-width="120"><template #default="{ row }">{{ row.assetNo || assetLabel(row.assetId) }}</template></el-table-column>
+        <el-table-column label="资产名称" min-width="140"><template #default="{ row }">{{ row.assetName || assets.find(a => a.id === row.assetId)?.name || '-' }}</template></el-table-column>
+        <el-table-column prop="repairType" label="维修类型" width="120" />
+        <el-table-column prop="repairDate" label="送修日期" width="120" />
+        <el-table-column prop="repairCost" label="维修费用" width="110" />
+        <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="statusType(row.repairResult)" effect="dark">{{ statusText(row.repairResult) }}</el-tag></template></el-table-column>
+        <el-table-column label="操作" width="300" fixed="right">
+          <template #default="{ row }">
+            <el-button size="small" type="info" @click="router.push(`/repairs/view/${row.id}`)">查看</el-button>
+            <el-button v-if="isAdmin || (isManager && row.repairResult === 'pending')" size="small" type="warning" @click="router.push(`/repairs/edit/${row.id}`)">编辑</el-button>
+            <el-button v-if="isManager && ['completed','failed'].includes(row.repairResult)" size="small" type="primary" @click="router.push(`/repairs/add?asset_id=${row.assetId}`)">二次维修</el-button>
+            <el-button v-if="isAdmin" size="small" type="danger" @click="remove(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
     </div>
-
-    <el-dialog v-model="startVisible" title="资产送修" width="760px">
-      <el-form :model="form" label-width="100px" :inline="true">
-        <el-form-item label="资产"><el-select v-model="form.assetId" filterable style="width: 220px"><el-option v-for="a in assets" :key="a.id" :label="`${a.assetNo} ${a.name}`" :value="a.id" /></el-select></el-form-item>
-        <el-form-item label="类型"><el-input v-model="form.repairType" style="width: 220px" /></el-form-item>
-        <el-form-item label="送修日期"><el-date-picker v-model="form.repairDate" type="date" value-format="YYYY-MM-DD" style="width: 220px" /></el-form-item>
-        <el-form-item label="经办人"><el-input v-model="form.handler" style="width: 220px" /></el-form-item>
-        <el-form-item label="维修单位"><el-input v-model="form.repairVendor" style="width: 220px" /></el-form-item>
-        <el-form-item label="维修方式"><el-input v-model="form.repairMethod" style="width: 220px" /></el-form-item>
-        <el-form-item label="送修说明"><el-input v-model="form.repairDesc" style="width: 460px" /></el-form-item>
-        <el-form-item label="附件">
-          <el-upload :action="fileApi.uploadUrl" :headers="uploadHeaders" :show-file-list="false" :on-success="onUpload">
-            <el-button>上传附件</el-button>
-          </el-upload>
-          <div class="am-muted">{{ form.attachments || '未上传' }}</div>
-        </el-form-item>
-      </el-form>
-      <template #footer><el-button @click="startVisible = false">取消</el-button><el-button type="primary" @click="submitStart">确认送修</el-button></template>
-    </el-dialog>
-
-    <el-dialog v-model="finishVisible" title="维修处理" width="560px">
-      <el-form :model="finishForm" label-width="100px">
-        <el-form-item label="维修结果">
-          <el-select v-model="finishForm.repairResult" style="width: 100%">
-            <el-option label="完成" value="completed" />
-            <el-option label="失败" value="failed" />
-          </el-select>
-        </el-form-item>
-        <template v-if="finishForm.repairResult === 'completed'">
-          <el-form-item label="修后去向">
-            <el-select v-model="finishForm.afterRepair" style="width: 100%">
-              <el-option label="回库" value="storage" />
-              <el-option label="归还使用人" value="return" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="维修费用"><el-input-number v-model="finishForm.repairCost" :min="0" :precision="2" style="width: 100%" /></el-form-item>
-        </template>
-        <el-form-item label="完成日期"><el-date-picker v-model="finishForm.repairCompleteDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item>
-        <el-form-item label="结果说明"><el-input v-model="finishForm.repairResultDesc" type="textarea" :rows="2" /></el-form-item>
-        <el-form-item label="附件">
-          <el-upload :action="fileApi.uploadUrl" :headers="uploadHeaders" :show-file-list="false" :on-success="onUpload">
-            <el-button>上传附件</el-button>
-          </el-upload>
-          <div class="am-muted">{{ finishForm.attachments || '未上传' }}</div>
-        </el-form-item>
-      </el-form>
-      <template #footer><el-button @click="finishVisible = false">取消</el-button><el-button type="primary" @click="submitFinish">提交</el-button></template>
-    </el-dialog>
   </div>
 </template>
+
+<style scoped>
+.search-dropdown { border: 1px solid var(--am-line); border-radius: 4px; max-height: 180px; overflow: auto; background: var(--am-card); }
+.search-dropdown div { padding: 6px 10px; cursor: pointer; }
+.search-dropdown div:hover { background: var(--am-bg-hover); }
+</style>

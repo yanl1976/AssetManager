@@ -9,6 +9,8 @@ const router = useRouter()
 const userStore = useUserStore()
 const repair = ref(null)
 const asset = ref(null)
+const prevId = ref(null)
+const nextId = ref(null)
 
 const isManager = computed(() => {
   const r = userStore.profile?.role
@@ -19,6 +21,9 @@ onMounted(async () => {
   try {
     const rows = await operationApi.repairs({})
     repair.value = rows.find(r => String(r.id) === String(route.params.id)) || null
+    const idx = rows.findIndex(r => String(r.id) === String(route.params.id))
+    prevId.value = idx > 0 ? rows[idx - 1].id : null
+    nextId.value = idx >= 0 && idx < rows.length - 1 ? rows[idx + 1].id : null
     if (repair.value?.assetId) {
       try { asset.value = await assetApi.get(repair.value.assetId) } catch { asset.value = null }
     }
@@ -26,7 +31,7 @@ onMounted(async () => {
 })
 
 const resultText = { pending: '维修中', completed: '已完成', failed: '维修失败' }
-const afterText = { storage: '回库', return: '归还使用人', '': '-' }
+const afterText = { storage: '直接入库', return: '归还给原领用人', '': '-' }
 function attachmentsList(value) {
   if (!value) return []
   return String(value).split(',').map(s => s.trim()).filter(Boolean)
@@ -37,9 +42,11 @@ function attachmentsList(value) {
   <div class="am-page">
     <div class="am-card">
       <div class="am-toolbar">
-        <el-button @click="router.push('/repairs')">返回列表</el-button>
+        <el-button v-if="prevId" @click="router.push(`/repairs/view/${prevId}`)">⬆️ 上一条</el-button>
+        <el-button v-if="nextId" @click="router.push(`/repairs/view/${nextId}`)">⬇️ 下一条</el-button>
         <div class="spacer"></div>
         <el-button v-if="repair && isManager && repair.repairResult === 'pending'" type="primary" @click="router.push(`/repairs/edit/${repair.id}`)">编辑</el-button>
+        <el-button @click="router.push('/repairs')">返回列表</el-button>
         <el-button v-if="repair && isManager && repair.repairResult !== 'pending'" type="warning" @click="router.push(`/repairs/add?asset_id=${repair.assetId}`)">二次维修</el-button>
       </div>
       <div v-if="!repair" class="am-empty">维修记录不存在</div>

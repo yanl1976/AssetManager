@@ -13,8 +13,8 @@ const assets = ref([])
 const keyword = ref('')
 const activeStep = ref('1')
 const repairId = ref(editing.value ? route.params.id : null)
-const form = ref({ repairType: '故障', repairMethod: '送修', repairResult: 'completed', afterRepair: 'storage' })
-const finishForm = ref({ repairResult: 'completed', afterRepair: 'storage' })
+const form = ref({ repairType: '故障维修', repairMethod: '送修', repairResult: 'completed', afterRepair: 'return' })
+const finishForm = ref({ repairResult: 'completed', afterRepair: 'return' })
 const uploadTarget = ref('start')
 const uploadHeaders = computed(() => ({ Authorization: `Bearer ${localStorage.getItem('am_token') || ''}` }))
 
@@ -53,7 +53,7 @@ onMounted(async () => {
     if (row) {
       form.value = { ...row }
       finishForm.value = {
-        id: row.id, repairResult: row.repairResult || 'completed', afterRepair: row.afterRepair || 'storage',
+        id: row.id, repairResult: row.repairResult || 'completed', afterRepair: row.afterRepair || 'return',
         repairCost: row.repairCost, repairCompleteDate: row.repairCompleteDate,
         repairResultDesc: row.repairResultDesc, attachments: row.attachments,
       }
@@ -84,7 +84,11 @@ async function saveFinish() {
   try {
     await operationApi.finishRepair({ ...finishForm.value, id: repairId.value })
     ElMessage.success('维修结果已保存')
-    router.push('/repairs')
+    if (finishForm.value.repairResult === 'failed' && form.value.assetId) {
+      router.push(`/assets/scrap?asset_id=${form.value.assetId}`)
+    } else {
+      router.push('/repairs')
+    }
   } catch (error) { ElMessage.error(error.message || '保存失败') }
 }
 
@@ -110,7 +114,7 @@ watch(activeStep, (step) => { uploadTarget.value = step === '2' ? 'finish' : 'st
             </el-select>
           </template>
           <el-form :model="form" label-width="100px" :inline="true">
-            <el-form-item label="维修类型"><el-select v-model="form.repairType" style="width: 180px"><el-option label="日常" value="日常" /><el-option label="故障" value="故障" /><el-option label="预防性" value="预防性" /><el-option label="大修" value="大修" /></el-select></el-form-item>
+            <el-form-item label="维修类型"><el-select v-model="form.repairType" style="width: 180px"><el-option label="日常维修" value="日常维修" /><el-option label="故障维修" value="故障维修" /><el-option label="预防性维修" value="预防性维修" /><el-option label="大修" value="大修" /></el-select></el-form-item>
             <el-form-item label="送修日期"><el-date-picker v-model="form.repairDate" type="date" value-format="YYYY-MM-DD" style="width: 180px" /></el-form-item>
             <el-form-item label="维修方式"><el-select v-model="form.repairMethod" style="width: 180px"><el-option label="送修" value="送修" /><el-option label="维修商自取" value="维修商自取" /></el-select></el-form-item>
             <el-form-item label="维修单位"><el-input v-model="form.repairVendor" style="width: 180px" /></el-form-item>
@@ -126,10 +130,20 @@ watch(activeStep, (step) => { uploadTarget.value = step === '2' ? 'finish' : 'st
         <el-tab-pane name="2" :disabled="!repairId">
           <template #label>✅ 维修结果</template>
           <el-form :model="finishForm" label-width="100px" :inline="true">
-            <el-form-item label="维修结果"><el-select v-model="finishForm.repairResult" style="width: 180px"><el-option label="完成" value="completed" /><el-option label="失败" value="failed" /></el-select></el-form-item>
+            <el-form-item label="维修结果判定">
+              <el-radio-group v-model="finishForm.repairResult">
+                <el-radio value="completed">✅ 维修完成，设备已恢复正常</el-radio>
+                <el-radio value="failed">❌ 无法修复，需报废</el-radio>
+              </el-radio-group>
+            </el-form-item>
             <template v-if="finishForm.repairResult === 'completed'">
-              <el-form-item label="修后去向"><el-select v-model="finishForm.afterRepair" style="width: 180px"><el-option label="回库" value="storage" /><el-option label="归还使用人" value="return" /></el-select></el-form-item>
-              <el-form-item label="维修费用"><el-input-number v-model="finishForm.repairCost" :min="0" :precision="2" /></el-form-item>
+              <el-form-item label="后续处理">
+                <el-radio-group v-model="finishForm.afterRepair">
+                  <el-radio value="return">归还给原领用人</el-radio>
+                  <el-radio value="storage">直接入库</el-radio>
+                </el-radio-group>
+              </el-form-item>
+              <el-form-item label="维修费用（元）"><el-input-number v-model="finishForm.repairCost" :min="0" :precision="2" placeholder="请输入维修费用" /></el-form-item>
             </template>
             <el-form-item label="完成日期"><el-date-picker v-model="finishForm.repairCompleteDate" type="date" value-format="YYYY-MM-DD" style="width: 180px" /></el-form-item>
             <el-form-item label="结果说明"><el-input v-model="finishForm.repairResultDesc" style="width: 460px" /></el-form-item>

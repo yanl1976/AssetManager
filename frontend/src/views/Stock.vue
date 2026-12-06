@@ -1,15 +1,19 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { genericApi, stockApi } from '../api'
+import { genericApi, stockApi, publicApi } from '../api'
 import OrgFilter from '../components/OrgFilter.vue'
 
-const tab = ref('items')
+const tab = ref('list')
 const keyword = ref('')
 const orgId = ref(null)
 const items = ref([])
 const warnings = ref([])
 const records = ref([])
+const inForm = ref({ itemId: null, itemKeyword: '', quantity: 1, price: 0, remark: '' })
+const outForm = ref({ userKeyword: '', personId: null, personName: '', itemKeyword: '', selectedItems: [], remark: '' })
+const itemOptions = ref([])
+const personOptions = ref([])
 const categories = ref([])
 const loading = ref(false)
 const formVisible = ref(false)
@@ -98,6 +102,46 @@ function printSheet() {
   window.print()
 }
 
+async function searchInItem() {
+  if (!inForm.value.itemKeyword) { itemOptions.value = []; return }
+  try { itemOptions.value = (await publicApi.search(inForm.value.itemKeyword)).assets || [] } catch { itemOptions.value = [] }
+}
+function pickInItem(row) { inForm.value.itemId = row.id; inForm.value.itemKeyword = row.name; itemOptions.value = [] }
+async function submitIn() {
+  if (!inForm.value.itemId) { ElMessage.warning('请先搜索选择物资'); return }
+  try {
+    await stockApi.move({ itemId: inForm.value.itemId, recordType: '入库', quantity: inForm.value.quantity, price: inForm.value.price, remark: inForm.value.remark, handler: 'admin' })
+    ElMessage.success('入库成功'); inForm.value = { itemId: null, itemKeyword: '', quantity: 1, price: 0, remark: '' }; load()
+  } catch (e) { ElMessage.error(e.message || '入库失败') }
+}
+async function searchOutUser() {
+  if (!outForm.value.userKeyword) { personOptions.value = []; return }
+  try { personOptions.value = (await publicApi.search(outForm.value.userKeyword)).persons || [] } catch { personOptions.value = [] }
+}
+function pickOutUser(p) { outForm.value.personName = p.name; outForm.value.personId = p.id; outForm.value.userKeyword = ''; personOptions.value = [] }
+async function searchOutItem() {
+  if (!outForm.value.itemKeyword) { itemOptions.value = []; return }
+  try { itemOptions.value = items.value.filter(i => (i.name || '').includes(outForm.value.itemKeyword) || (i.itemNo || '').includes(outForm.value.itemKeyword)) } catch { itemOptions.value = [] }
+}
+function pickOutItem(row) {
+  if (!outForm.value.selectedItems.some(x => x.id === row.id)) outForm.value.selectedItems.push({ ...row, quantity: 1 })
+  outForm.value.itemKeyword = ''; itemOptions.value = []
+}
+async function submitOut() {
+  if (!outForm.value.personName) { ElMessage.warning('请输入领用人'); return }
+  if (!outForm.value.selectedItems.length) { ElMessage.warning('请选择物资'); return }
+  let ok = 0
+  for (const item of outForm.value.selectedItems) {
+    try {
+      await stockApi.move({ itemId: item.id, recordType: '出库', quantity: item.quantity, handler: outForm.value.personName, remark: outForm.value.remark })
+      ok++
+    } catch (e) { ElMessage.error(`${item.name}：${e.message || '出库失败'}`) }
+  }
+  ElMessage.success(`出库 ${ok} 项`)
+  outForm.value = { userKeyword: '', personId: null, personName: '', itemKeyword: '', selectedItems: [], remark: '' }
+  load()
+}
+
 function openCategoryCreate() { categoryEditing.value = false; categoryForm.value = {}; categoryFormVisible.value = true }
 function openCategoryEdit(row) { categoryEditing.value = true; categoryForm.value = { ...row }; categoryFormVisible.value = true }
 async function saveCategory() {
@@ -159,61 +203,96 @@ onMounted(() => { load(); loadCategories() })
 <template>
   <div class="am-page">
     <div class="am-card">
-      <div class="stat-row">
-        <div class="stat-card"><div class="stat-label">物资种类</div><div class="stat-value">{{ stats.kinds }}</div></div>
-        <div class="stat-card"><div class="stat-label">库存总量</div><div class="stat-value">{{ stats.totalQty }}</div></div>
-        <div class="stat-card"><div class="stat-label">库存金额</div><div class="stat-value">{{ stats.totalAmount.toFixed(2) }}</div></div>
-        <div class="stat-card"><div class="stat-label">库存预警</div><div class="stat-value am-error">{{ stats.low }}</div></div>
+      <div class="am-toolbar">
+        <div class="am-card-title">📦 物资管理</div>
+        <div class="spacer"></div>
+        <el-button @click="categoryVisible = true">分类管理</el-button>
       </div>
-      <el-tabs v-model="tab">
-        <el-tab-pane label="物资台账" name="items">
-          <div class="am-toolbar">
-            <el-input v-model="keyword" placeholder="编号 / 名称" clearable style="width: 220px" @keyup.enter="load" />
-            <OrgFilter v-model="orgId" width="180px" @change="load" />
-            <el-button @click="load">查询</el-button>
-            <div class="spacer"></div>
-            <el-button @click="categoryVisible = true">分类管理</el-button>
-            <el-button @click="startCheck">物资盘点</el-button>
-            <el-button v-perm="['stock_in','stock_out']" type="primary" @click="openCreate">新增物资</el-button>
-          </div>
-          <div v-if="loading" class="am-card"><el-skeleton :rows="5" animated /></div>
-          <div v-else-if="!items.length" class="am-empty">暂无库存物资</div>
-          <div v-else class="am-table-wrap">
-            <el-table :data="items" stripe border>
-              <el-table-column prop="itemNo" label="编号" min-width="120" />
-              <el-table-column prop="name" label="名称" min-width="140" />
-              <el-table-column label="分类" min-width="120"><template #default="{ row }">{{ categoryName(row.categoryId) }}</template></el-table-column>
-              <el-table-column prop="unit" label="单位" width="80" />
-              <el-table-column prop="unitPrice" label="单价" width="110" />
-              <el-table-column label="数量" width="100"><template #default="{ row }"><span :class="{ 'am-error': row.minStock && row.quantity <= row.minStock }">{{ row.quantity }}</span></template></el-table-column>
-              <el-table-column prop="minStock" label="最低库存" width="100" />
-              <el-table-column label="操作" width="190" fixed="right"><template #default="{ row }"><el-button v-perm="['stock_in','stock_out']" link type="primary" @click="openMove(row)">出入库</el-button><el-button v-perm="['stock_in','stock_out']" link type="primary" @click="openEdit(row)">编辑</el-button><el-button v-perm="['stock_in','stock_out']" link type="danger" @click="remove(row)">删除</el-button></template></el-table-column>
-            </el-table>
-          </div>
-        </el-tab-pane>
-        <el-tab-pane label="库存预警" name="warnings">
-          <div v-if="!warnings.length" class="am-empty">当前无低于最低库存的物资</div>
-          <el-table v-else :data="warnings" stripe border>
-            <el-table-column prop="itemNo" label="编号" /><el-table-column prop="name" label="名称" />
-            <el-table-column prop="quantity" label="现有数量" /><el-table-column prop="minStock" label="最低库存" />
-          </el-table>
-        </el-tab-pane>
-        <el-tab-pane label="出入库记录" name="records">
-          <div v-if="!records.length" class="am-empty">暂无出入库记录</div>
-          <el-table v-else :data="records" stripe border>
-            <el-table-column label="物资" min-width="130"><template #default="{ row }">{{ itemName(row.itemId) }}</template></el-table-column>
-            <el-table-column prop="recordType" label="类型" />
-            <el-table-column prop="quantity" label="数量" />
-            <el-table-column prop="price" label="单价" />
-            <el-table-column prop="total" label="金额" />
-            <el-table-column prop="applicant" label="申请人" />
-            <el-table-column prop="handler" label="经办人" />
-            <el-table-column prop="handleDate" label="日期" />
-            <el-table-column prop="remark" label="备注" />
-            <el-table-column label="操作" width="100" fixed="right"><template #default="{ row }"><el-button v-perm="['stock_view','stock_in','stock_out']" link type="primary" @click="openPrint(row)">打印领用单</el-button></template></el-table-column>
-          </el-table>
-        </el-tab-pane>
-      </el-tabs>
+      <div class="main-tabs">
+        <el-button v-for="t in [{v:'in',l:'📥 入库'},{v:'out',l:'📤 出库'},{v:'list',l:'📊 库存'},{v:'records',l:'📜 记录'}]" :key="t.v"
+                   :type="tab === t.v ? 'primary' : 'default'" @click="tab = t.v">{{ t.l }}</el-button>
+      </div>
+
+      <template v-if="tab === 'in'">
+        <el-form :model="inForm" label-width="100px" :inline="true">
+          <el-form-item label="搜索物资 *">
+            <el-input v-model="inForm.itemKeyword" placeholder="输入物资名称或编号搜索" style="width: 240px" @input="searchInItem" />
+            <div v-if="itemOptions.length" class="search-dropdown"><div v-for="o in itemOptions" :key="o.id" @click="pickInItem(o)">{{ o.name }}（{{ o.assetNo || o.itemNo }}）</div></div>
+          </el-form-item>
+          <el-form-item label="选择物资"><el-select v-model="inForm.itemId" placeholder="请先搜索选择物资" style="width: 240px"><el-option v-for="i in items" :key="i.id" :label="i.name" :value="i.id" /></el-select></el-form-item>
+          <el-form-item label="入库数量 *"><el-input-number v-model="inForm.quantity" :min="1" /></el-form-item>
+          <el-form-item label="单价(元)"><el-input-number v-model="inForm.price" :min="0" :precision="2" /></el-form-item>
+          <el-form-item label="备注"><el-input v-model="inForm.remark" placeholder="可选" style="width: 200px" /></el-form-item>
+          <el-form-item><el-button v-perm="'stock_in'" type="primary" @click="submitIn">确认入库</el-button></el-form-item>
+        </el-form>
+      </template>
+
+      <template v-else-if="tab === 'out'">
+        <el-form :model="outForm" label-width="100px" :inline="true">
+          <el-form-item label="领用人 *">
+            <el-input v-model="outForm.userKeyword" placeholder="输入姓名搜索" style="width: 200px" @input="searchOutUser" />
+            <div v-if="personOptions.length" class="search-dropdown"><div v-for="p in personOptions" :key="p.name" @click="pickOutUser(p)">{{ p.name }} {{ p.dept || '' }}</div></div>
+            <el-tag v-if="outForm.personName" type="success">{{ outForm.personName }}</el-tag>
+          </el-form-item>
+          <el-form-item label="搜索物资">
+            <el-input v-model="outForm.itemKeyword" placeholder="输入物资名称或编号搜索" style="width: 240px" @input="searchOutItem" />
+            <div v-if="itemOptions.length" class="search-dropdown"><div v-for="o in itemOptions" :key="o.id" @click="pickOutItem(o)">{{ o.name }}</div></div>
+          </el-form-item>
+          <el-form-item label="备注"><el-input v-model="outForm.remark" placeholder="可选" style="width: 200px" /></el-form-item>
+          <el-form-item><el-button v-perm="'stock_out'" type="primary" @click="submitOut">确认出库</el-button></el-form-item>
+        </el-form>
+        <el-table :data="outForm.selectedItems" stripe border size="small">
+          <el-table-column prop="name" label="物资名称" />
+          <el-table-column prop="itemNo" label="编号" />
+          <el-table-column label="数量" width="130"><template #default="{ row }"><el-input-number v-model="row.quantity" :min="1" size="small" /></template></el-table-column>
+        </el-table>
+      </template>
+
+      <template v-else-if="tab === 'list'">
+        <div class="am-toolbar">
+          <el-input v-model="keyword" placeholder="编号 / 名称" clearable style="width: 220px" @keyup.enter="load" />
+          <OrgFilter v-model="orgId" width="180px" @change="load" />
+          <el-button @click="load">查询</el-button>
+          <div class="spacer"></div>
+          <el-button @click="startCheck">物资盘点</el-button>
+          <el-button v-perm="'stock_in'" type="primary" @click="openCreate">新增物资</el-button>
+        </div>
+        <div class="stat-row">
+          <div class="stat-card"><div class="stat-label">物资种类(total_items)</div><div class="stat-value">{{ stats.kinds }}</div></div>
+          <div class="stat-card"><div class="stat-label">总库存(total_quantity)</div><div class="stat-value">{{ stats.totalQty }}</div></div>
+          <div class="stat-card"><div class="stat-label">出库次数(out_count)</div><div class="stat-value">{{ records.filter(r => r.recordType === '出库').length }}</div></div>
+          <div class="stat-card"><div class="stat-label">总价值(total_value)</div><div class="stat-value">{{ stats.totalAmount.toFixed(2) }}</div></div>
+        </div>
+        <div v-if="loading" class="am-card"><el-skeleton :rows="5" animated /></div>
+        <div v-else-if="!items.length" class="am-empty">暂无库存物资</div>
+        <el-table v-else :data="items" stripe border>
+          <el-table-column prop="itemNo" label="编号" /><el-table-column prop="name" label="名称" />
+          <el-table-column label="分类"><template #default="{ row }">{{ categoryName(row.categoryId) }}</template></el-table-column>
+          <el-table-column prop="unit" label="单位" width="80" />
+          <el-table-column prop="unitPrice" label="单价" width="100" />
+          <el-table-column label="库存" width="100"><template #default="{ row }"><el-tag :type="row.quantity > 10 ? 'success' : row.quantity > 0 ? 'warning' : 'danger'">{{ row.quantity }}</el-tag></template></el-table-column>
+          <el-table-column label="操作" width="150" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="openEdit(row)">✏️</el-button><el-button v-perm="['stock_in','stock_out']" link type="danger" @click="remove(row)">🗑️</el-button></template></el-table-column>
+        </el-table>
+      </template>
+
+      <template v-else>
+        <div class="am-toolbar">
+          <div class="spacer"></div>
+          <el-button @click="startCheck">物资盘点</el-button>
+          <el-button @click="printVisible = true">打印领用单</el-button>
+        </div>
+        <div v-if="!records.length" class="am-empty">暂无出入库记录</div>
+        <el-table v-else :data="records" stripe border>
+          <el-table-column prop="handleDate" label="日期" />
+          <el-table-column prop="recordType" label="类型" />
+          <el-table-column label="物资"><template #default="{ row }">{{ itemName(row.itemId) }}</template></el-table-column>
+          <el-table-column prop="quantity" label="数量" />
+          <el-table-column prop="price" label="单价" />
+          <el-table-column prop="handler" label="领用人" />
+          <el-table-column label="操作人"><template #default="{ row }">{{ row.handler || '-' }}</template></el-table-column>
+          <el-table-column label="操作" width="100"><template #default="{ row }"><el-button link type="primary" @click="openPrint(row)">打印领用单</el-button></template></el-table-column>
+        </el-table>
+      </template>
     </div>
 
     <el-dialog v-model="formVisible" :title="editing ? '编辑物资' : '新增物资'" width="560px">
@@ -252,7 +331,7 @@ onMounted(() => { load(); loadCategories() })
           <tr><th>申请人</th><td>{{ printRecord.applicant }}</td><th>经办人</th><td>{{ printRecord.handler }}</td></tr>
           <tr><th>备注</th><td colspan="3">{{ printRecord.remark }}</td></tr>
         </table>
-        <div class="print-sign">申请人签字：____________　经办人签字：____________</div>
+        <div class="print-sign">领用人签字：____________　部门负责人：____________　发放人：____________</div>
       </div>
       <template #footer><el-button @click="printVisible = false">关闭</el-button><el-button type="primary" @click="printSheet">打印</el-button></template>
     </el-dialog>
