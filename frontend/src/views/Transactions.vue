@@ -1,17 +1,27 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { operationApi } from '../api'
 
-const rows = ref([])
+const pageData = ref({ records: [], total: 0 })
+const rows = computed(() => pageData.value.records || [])
 const keyword = ref('')
 const loading = ref(false)
+const current = ref(1)
+const size = ref(20)
 
 async function load() {
   loading.value = true
-  try { rows.value = await operationApi.transactions({ keyword: keyword.value || undefined }) }
-  catch { rows.value = [] } finally { loading.value = false }
+  try {
+    pageData.value = await operationApi.transactionsPage({
+      current: current.value, size: size.value, keyword: keyword.value || undefined,
+    })
+  } catch {
+    pageData.value = { records: [], total: 0 }
+  } finally { loading.value = false }
 }
+function search() { current.value = 1; load() }
+function reset() { keyword.value = ''; current.value = 1; load() }
 
 function personOf(tx) {
   const t = tx.transactionType
@@ -35,10 +45,19 @@ function typeTag(t) {
   return { '借用': 'primary', '归还': 'success', '转让': 'warning', '报废': 'danger', '送修': 'warning', '维修': 'info', '维修入库': 'success' }[t] || 'info'
 }
 
-function exportCsv() {
+async function exportCsv() {
   const header = ['资产编号', '资产名称', '类型', '原状态', '新状态', '数量', '借用人/归还人', '所在部门', '经办人', '日期', '备注']
   const lines = [header.join(',')]
-  rows.value.forEach(r => {
+  const all = []
+  const kw = keyword.value || undefined
+  let page = 1, total = 1
+  do {
+    const data = await operationApi.transactionsPage({ current: page, size: 500, keyword: kw })
+    all.push(...(data.records || []))
+    total = data.total || 0
+    page += 1
+  } while (all.length < total && page <= 20)
+  all.forEach(r => {
     const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
     lines.push([r.assetNo, r.assetName, r.transactionType, r.fromStatus, r.toStatus, r.quantity, personOf(r), deptOf(r), r.handler, r.handleDate || r.applyDate, r.remark].map(cell).join(','))
   })
@@ -67,9 +86,9 @@ onMounted(load)
   <div class="am-page">
     <div class="am-card">
       <div class="am-toolbar">
-        <el-input v-model="keyword" placeholder="资产编号 / 类型 / 经办人" clearable style="width: 280px" @keyup.enter="load" />
-        <el-button @click="load">查询</el-button>
-        <el-button @click="keyword = ''; load()">清除</el-button>
+        <el-input v-model="keyword" placeholder="资产编号 / 类型 / 经办人" clearable style="width: 280px" @keyup.enter="search" />
+        <el-button @click="search">查询</el-button>
+        <el-button @click="reset">清除</el-button>
         <div class="spacer"></div>
         <el-button @click="exportCsv">导出 CSV</el-button>
         <el-button v-perm="'asset_edit'" type="danger" @click="clearAll">作废记录</el-button>
@@ -89,6 +108,16 @@ onMounted(load)
         <el-table-column label="日期"><template #default="{ row }">{{ row.handleDate || row.applyDate || '-' }}</template></el-table-column>
         <el-table-column prop="remark" label="备注" />
       </el-table>
+      <div class="am-toolbar" v-if="pageData.total" style="margin-top: 12px">
+        <el-select v-model="size" style="width: 110px" @change="current = 1; load()">
+          <el-option :value="20" label="20条/页" /><el-option :value="50" label="50条/页" />
+          <el-option :value="100" label="100条/页" />
+        </el-select>
+        <span class="am-muted">共 {{ pageData.total }} 条</span>
+        <div class="spacer"></div>
+        <el-pagination v-model:current-page="current" :total="pageData.total" :page-size="size"
+                       layout="prev, pager, next" @change="load" />
+      </div>
     </div>
   </div>
 </template>

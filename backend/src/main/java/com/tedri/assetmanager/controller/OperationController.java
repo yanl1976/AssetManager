@@ -1,6 +1,8 @@
 package com.tedri.assetmanager.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tedri.assetmanager.common.Result;
 import com.tedri.assetmanager.dto.Requests;
 import com.tedri.assetmanager.entity.Asset;
@@ -95,6 +97,7 @@ public class OperationController {
         return Result.ok(operationService.reviewApproval(request));
     }
 
+    /** 变动记录查询（兼容原有调用方，返回数组）。 */
     @GetMapping("/transactions")
     public Result<List<AssetTransaction>> transactions(
             @RequestParam(required = false) Long assetId,
@@ -102,6 +105,29 @@ public class OperationController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) Long orgId,
             @RequestParam(required = false) String keyword) {
+        List<AssetTransaction> rows = transactionMapper.selectList(buildTransactionWrapper(assetId, from, to, orgId, keyword));
+        fillAssetInfo(rows);
+        return Result.ok(rows);
+    }
+
+    /** 变动记录分页查询（变动记录页专用）。 */
+    @GetMapping("/transactions/page")
+    public Result<IPage<AssetTransaction>> transactionsPage(
+            @RequestParam(defaultValue = "1") long current,
+            @RequestParam(defaultValue = "20") long size,
+            @RequestParam(required = false) Long assetId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) Long orgId,
+            @RequestParam(required = false) String keyword) {
+        IPage<AssetTransaction> page = transactionMapper.selectPage(new Page<>(current, size),
+                buildTransactionWrapper(assetId, from, to, orgId, keyword));
+        fillAssetInfo(page.getRecords());
+        return Result.ok(page);
+    }
+
+    private LambdaQueryWrapper<AssetTransaction> buildTransactionWrapper(Long assetId, LocalDate from, LocalDate to,
+                                                                         Long orgId, String keyword) {
         LambdaQueryWrapper<AssetTransaction> wrapper = new LambdaQueryWrapper<>();
         if (assetId != null) wrapper.eq(AssetTransaction::getAssetId, assetId);
         if (from != null) wrapper.ge(AssetTransaction::getApplyDate, from);
@@ -132,15 +158,22 @@ public class OperationController {
             });
         }
         wrapper.orderByDesc(AssetTransaction::getId);
-        List<AssetTransaction> rows = transactionMapper.selectList(wrapper);
+        return wrapper;
+    }
+
+    private void fillAssetInfo(List<AssetTransaction> rows) {
+        Set<Long> assetIds = new HashSet<>();
+        for (AssetTransaction tx : rows) if (tx.getAssetId() != null) assetIds.add(tx.getAssetId());
+        if (assetIds.isEmpty()) return;
+        java.util.Map<Long, Asset> assetMap = assetMapper.selectBatchIds(assetIds).stream()
+                .collect(java.util.stream.Collectors.toMap(Asset::getId, a -> a, (a, b) -> a));
         for (AssetTransaction tx : rows) {
-            Asset asset = assetMapper.selectById(tx.getAssetId());
+            Asset asset = assetMap.get(tx.getAssetId());
             if (asset != null) {
                 tx.setAssetNo(asset.getAssetNo());
                 tx.setAssetName(asset.getName());
             }
         }
-        return Result.ok(rows);
     }
 
     @DeleteMapping("/transactions")

@@ -32,6 +32,7 @@ export const operationApi = {
   deleteApproval: (id) => request.delete(`/operations/approvals/${id}`),
   reviewApproval: (data) => request.post('/operations/approvals/review', data),
   transactions: (params) => request.get('/operations/transactions', { params }),
+  transactionsPage: (params) => request.get('/operations/transactions/page', { params }),
   clearTransactions: () => request.delete('/operations/transactions'),
   repairs: (params) => request.get('/operations/repairs', { params }),
   saveRepair: (data) => request.post('/operations/repairs', data),
