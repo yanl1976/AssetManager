@@ -4,6 +4,7 @@ import MainLayout from '../layout/MainLayout.vue'
 const routes = [
   { path: '/login', name: 'Login', component: () => import('../views/Login.vue'), meta: { public: true } },
   { path: '/public-search', name: 'PublicSearch', component: () => import('../views/PublicSearch.vue'), meta: { public: true, title: '设备检索' } },
+  { path: '/persons/select', name: 'PersonSelect', component: () => import('../views/PersonSelect.vue'), meta: { public: true, title: '选择员工' } },
   {
     path: '/',
     component: MainLayout,

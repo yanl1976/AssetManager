@@ -378,9 +378,12 @@ public class OperationService {
     public Long applyExchange(Requests.ExchangeRequest request) {
         if (request.getOldAssetId() != null) assetService.requireScoped(request.getOldAssetId());
         if (request.getNewAssetId() != null) assetService.requireScoped(request.getNewAssetId());
+        for (Long id : parseIds(request.getOldAssetIds())) assetService.requireScoped(id);
         ToolExchange exchange = new ToolExchange();
         exchange.setOldAssetId(request.getOldAssetId());
         exchange.setNewAssetId(request.getNewAssetId());
+        exchange.setOldAssetIds(request.getOldAssetIds());
+        exchange.setNewItemIds(request.getNewItemIds());
         exchange.setNewItemId(request.getNewItemId());
         exchange.setNewItemName(request.getNewItemName());
         exchange.setApplicant(request.getApplicant() == null ? operator() : request.getApplicant());
@@ -402,10 +405,27 @@ public class OperationService {
         exchange.setReviewRemark(request.getReviewRemark());
         exchange.setStatus(Boolean.TRUE.equals(request.getApproved()) ? "approved" : "rejected");
         exchangeMapper.updateById(exchange);
-        if (Boolean.TRUE.equals(request.getApproved()) && exchange.getOldAssetId() != null) {
-            assetService.setStatus(exchange.getOldAssetId(), AssetService.STATUS_DISPOSED,
-                    "以旧换新", exchange.getReason());
+        if (Boolean.TRUE.equals(request.getApproved())) {
+            Set<Long> oldIds = new java.util.LinkedHashSet<>();
+            if (exchange.getOldAssetId() != null) oldIds.add(exchange.getOldAssetId());
+            oldIds.addAll(parseIds(exchange.getOldAssetIds()));
+            for (Long oldId : oldIds) {
+                assetService.setStatus(oldId, AssetService.STATUS_DISPOSED, "以旧换新", exchange.getReason());
+            }
         }
+    }
+
+    /** 解析逗号分隔的 ID 字符串，忽略空白和非法值。 */
+    private static java.util.List<Long> parseIds(String ids) {
+        java.util.List<Long> result = new java.util.ArrayList<>();
+        if (ids == null || ids.isBlank()) return result;
+        for (String part : ids.split("[,，]")) {
+            try {
+                String v = part.trim();
+                if (!v.isEmpty()) result.add(Long.valueOf(v));
+            } catch (NumberFormatException ignored) { /* 跳过非法值 */ }
+        }
+        return result;
     }
 
     private <T> void applyAssetScope(LambdaQueryWrapper<T> wrapper,

@@ -27,9 +27,12 @@ async function load() {
   } catch { row.value = null }
 }
 
-function assetLabel(id) {
-  const a = assets.value.find(x => String(x.id) === String(id))
-  return a ? `${a.assetNo} ${a.name}` : id ? `#${id}` : '-'
+function assetLabel(ids) {
+  if (!ids) return '-'
+  return String(ids).split(',').map(id => {
+    const a = assets.value.find(x => String(x.id) === String(id))
+    return a ? `${a.assetNo} ${a.name}` : `#${id}`
+  }).join('、')
 }
 function statusText(s) {
   return { pending: '待审批', approved: '已通过', rejected: '已拒绝' }[s] || s || '-'
@@ -55,10 +58,10 @@ onMounted(load)
         <el-descriptions :column="2" border>
           <el-descriptions-item label="申请人">{{ row.applicant }}</el-descriptions-item>
           <el-descriptions-item label="申请日期">{{ row.applyDate }}</el-descriptions-item>
-          <el-descriptions-item label="旧工具">{{ assetLabel(row.oldAssetId) }}</el-descriptions-item>
+          <el-descriptions-item label="旧工具">{{ assetLabel(row.oldAssetIds || row.oldAssetId) }}</el-descriptions-item>
           <el-descriptions-item label="磨损等级">{{ row.oldWearLevel || '-' }}</el-descriptions-item>
           <el-descriptions-item label="新工具">{{ assetLabel(row.newAssetId) }}</el-descriptions-item>
-          <el-descriptions-item label="新物资">{{ row.newItemName || (row.newItemId ? '#' + row.newItemId : '-') }}</el-descriptions-item>
+          <el-descriptions-item label="新物资">{{ row.newItemName || assetLabel(row.newItemIds) }}</el-descriptions-item>
           <el-descriptions-item label="更换原因" :span="2">{{ row.reason || '-' }}</el-descriptions-item>
           <el-descriptions-item label="当前状态">{{ statusText(row.status) }}</el-descriptions-item>
           <el-descriptions-item label="审批人">{{ row.reviewer || '-' }}</el-descriptions-item>

@@ -74,6 +74,8 @@ public final class Requests {
     public static class ExchangeRequest {
         private Long oldAssetId;
         private Long newAssetId;
+        private String oldAssetIds;
+        private String newItemIds;
         private Long newItemId;
         private String newItemName;
         private String applicant;

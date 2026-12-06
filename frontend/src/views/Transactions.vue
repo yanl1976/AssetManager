@@ -13,6 +13,22 @@ async function load() {
   catch { rows.value = [] } finally { loading.value = false }
 }
 
+function exportCsv() {
+  const header = ['资产编号', '资产名称', '类型', '原状态', '新状态', '数量', '经办人', '日期', '备注']
+  const lines = [header.join(',')]
+  rows.value.forEach(r => {
+    const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
+    lines.push([r.assetNo, r.assetName, r.transactionType, r.fromStatus, r.toStatus, r.quantity, r.handler, r.applyDate, r.remark].map(cell).join(','))
+  })
+  const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `变动记录_${new Date().toISOString().slice(0, 10)}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
 async function clearAll() {
   await ElMessageBox.confirm('确认清空全部变动记录？', '危险操作', { type: 'warning' })
   try {
@@ -33,6 +49,7 @@ onMounted(load)
         <el-button @click="load">查询</el-button>
         <el-button @click="keyword = ''; load()">清除</el-button>
         <div class="spacer"></div>
+        <el-button @click="exportCsv">导出 CSV</el-button>
         <el-button v-perm="'asset_edit'" type="danger" @click="clearAll">清空记录</el-button>
       </div>
       <div v-if="loading" class="am-card"><el-skeleton :rows="5" animated /></div>

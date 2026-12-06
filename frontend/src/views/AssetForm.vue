@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { assetApi, genericApi, publicApi, fileApi } from '../api'
@@ -42,6 +42,23 @@ function onUpload(response) {
   form.value.accessories = [form.value.accessories, response.data.hostPath].filter(Boolean).join(',')
   ElMessage.success('附件已上传')
 }
+
+function openPersonPopup() {
+  const w = 800, h = 600
+  const left = (screen.width - w) / 2, top = (screen.height - h) / 2
+  window.open('/persons/select', 'personSelect', `width=${w},height=${h},scrollbars=yes,left=${left},top=${top}`)
+}
+function onPersonMessage(event) {
+  if (event.data?.type === 'person_selected' && event.data.name) {
+    form.value.keeper = event.data.name
+    if (event.data.dept) form.value.dept = event.data.dept
+    if (!persons.value.some(p => p.name === event.data.name)) {
+      persons.value.push({ name: event.data.name, jobNumber: event.data.jobNumber, dept: event.data.dept })
+    }
+  }
+}
+window.addEventListener('message', onPersonMessage)
+onUnmounted(() => window.removeEventListener('message', onPersonMessage))
 
 async function previewNo() {
   if (!form.value.categoryId) { ElMessage.warning('请先选择分类'); return }
@@ -106,6 +123,7 @@ async function save() {
         <el-form-item label="领用人">
           <el-input v-model="personKeyword" placeholder="搜索姓名/工号" style="width: 150px" @keyup.enter="searchPerson" />
           <el-button link type="primary" @click="searchPerson">搜索</el-button>
+          <el-button link type="primary" @click="openPersonPopup">弹窗选择</el-button>
           <el-select v-model="form.keeper" filterable allow-create placeholder="选择或输入" style="width: 180px">
             <el-option v-for="p in persons" :key="p.id || p.jobNumber || p.name" :label="p.jobNumber ? `${p.name}（${p.jobNumber}）` : p.name" :value="p.name" />
             <el-option v-for="k in keepers" :key="'k' + k" :label="k" :value="k" />

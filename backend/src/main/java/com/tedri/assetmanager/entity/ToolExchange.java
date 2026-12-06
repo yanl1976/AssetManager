@@ -13,6 +13,8 @@ import java.time.LocalDate;
 public class ToolExchange extends BaseEntity {
     private Long oldAssetId;
     private Long newAssetId;
+    private String oldAssetIds;
+    private String newItemIds;
     private String applicant;
     private LocalDate applyDate;
     private String reason;

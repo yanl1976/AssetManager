@@ -163,6 +163,7 @@ CREATE TABLE IF NOT EXISTS tool_exchange (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     legacy_id BIGINT,
     old_asset_id BIGINT, new_asset_id BIGINT,
+    old_asset_ids VARCHAR(512), new_item_ids VARCHAR(512),
     applicant VARCHAR(64), apply_date DATE, reason VARCHAR(512),
     old_wear_level VARCHAR(64),
     status VARCHAR(32) DEFAULT 'pending',

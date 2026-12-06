@@ -13,6 +13,8 @@ const items = ref([])
 const employeeKeyword = ref('')
 const persons = ref([])
 const newToolSource = ref('asset')
+const selectedOldIds = ref([])
+const selectedItemIds = ref([])
 const form = ref({ applicant: '', reason: '', oldWearLevel: '未评估' })
 const wearLevels = ['未评估', '全新', '轻微', '中度', '严重', '完全报废', '损坏', '过时']
 
@@ -48,14 +50,15 @@ async function loadNewTools() {
 }
 
 async function submit() {
-  if (!form.value.oldAssetId) { ElMessage.warning('请选择交回的旧工具'); return }
+  if (!selectedOldIds.value.length && !form.value.oldAssetId) { ElMessage.warning('请选择交回的旧工具'); return }
   if (!form.value.applicant) { ElMessage.warning('请填写申请人'); return }
   const payload = { ...form.value }
-  if (newToolSource.value === 'asset') { payload.newItemId = null; payload.newItemName = '' }
+  payload.oldAssetIds = selectedOldIds.value.join(',')
+  if (newToolSource.value === 'asset') { payload.newItemId = null; payload.newItemName = ''; payload.newItemIds = '' }
   else {
     payload.newAssetId = null
-    const item = items.value.find(i => String(i.id) === String(payload.newItemId))
-    payload.newItemName = item ? item.name : ''
+    payload.newItemIds = selectedItemIds.value.join(',')
+    payload.newItemName = items.value.filter(i => selectedItemIds.value.map(String).includes(String(i.id))).map(i => i.name).join(',')
   }
   try {
     await operationApi.applyExchange(payload)
@@ -85,7 +88,7 @@ onMounted(() => { loadNewTools(); if (!form.value.applicant) form.value.applican
           </el-select>
         </el-form-item>
         <el-form-item label="交回旧工具">
-          <el-select v-model="form.oldAssetId" filterable placeholder="选择旧工具" style="width: 320px">
+          <el-select v-model="selectedOldIds" multiple filterable placeholder="可多选旧工具" style="width: 380px">
             <el-option v-for="a in oldAssets" :key="a.id" :label="`${a.assetNo} ${a.name}`" :value="a.id" />
           </el-select>
           <div v-if="!oldAssets.length" class="am-muted">选择申请人后自动列出其领用设备</div>
@@ -105,7 +108,7 @@ onMounted(() => { loadNewTools(); if (!form.value.applicant) form.value.applican
           </el-select>
         </el-form-item>
         <el-form-item v-else label="新物资">
-          <el-select v-model="form.newItemId" filterable clearable placeholder="选择库存物资" style="width: 320px">
+          <el-select v-model="selectedItemIds" multiple filterable placeholder="可多选库存物资" style="width: 380px">
             <el-option v-for="i in items" :key="i.id" :label="i.name" :value="i.id" />
           </el-select>
         </el-form-item>

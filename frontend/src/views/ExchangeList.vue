@@ -21,9 +21,14 @@ async function load() {
   } catch { rows.value = [] } finally { loading.value = false }
 }
 
-function assetLabel(id) {
-  const a = assets.value.find(x => String(x.id) === String(id))
-  return a ? `${a.assetNo} ${a.name}` : id ? `#${id}` : '-'
+function assetLabel(ids) {
+  if (!ids) return '-'
+  const list = String(ids).split(',')
+  const labels = list.map(id => {
+    const a = assets.value.find(x => String(x.id) === String(id))
+    return a ? `${a.assetNo} ${a.name}` : `#${id}`
+  })
+  return labels.join('、')
 }
 function statusText(s) {
   return { pending: '待审批', approved: '已通过', rejected: '已拒绝' }[s] || s || '-'
@@ -51,10 +56,10 @@ onMounted(load)
       <el-table v-else :data="rows" stripe border>
         <el-table-column prop="applicant" label="申请人" width="110" />
         <el-table-column prop="applyDate" label="申请日期" width="120" />
-        <el-table-column label="旧工具" min-width="160"><template #default="{ row }">{{ assetLabel(row.oldAssetId) }}</template></el-table-column>
+        <el-table-column label="旧工具" min-width="160"><template #default="{ row }">{{ assetLabel(row.oldAssetIds || row.oldAssetId) }}</template></el-table-column>
         <el-table-column prop="oldWearLevel" label="磨损等级" width="110" />
         <el-table-column label="新工具" min-width="160"><template #default="{ row }">{{ assetLabel(row.newAssetId) }}</template></el-table-column>
-        <el-table-column prop="newItemName" label="新物资" min-width="120" />
+        <el-table-column label="新物资" min-width="120"><template #default="{ row }">{{ row.newItemName || assetLabel(row.newItemIds) }}</template></el-table-column>
         <el-table-column prop="reason" label="更换原因" min-width="160" show-overflow-tooltip />
         <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="statusType(row.status)">{{ statusText(row.status) }}</el-tag></template></el-table-column>
         <el-table-column label="操作" width="120" fixed="right">

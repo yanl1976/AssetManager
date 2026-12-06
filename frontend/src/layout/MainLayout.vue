@@ -76,6 +76,13 @@ function navigate(path, external) {
   else router.push(path)
 }
 
+async function switchTheme(theme) {
+  userStore.setTheme(theme)
+  if (userStore.profile?.role === 'admin') {
+    try { await systemApi.saveSetting({ settingKey: 'theme', settingValue: theme }) } catch { /* 本地已生效 */ }
+  }
+}
+
 async function submitPassword() {
   try {
     await authApi.changePassword(passwordForm.value)
@@ -108,6 +115,13 @@ async function doLogout() {
           @click="navigate(item.path, item.external)"
         >{{ item.label }}</div>
       </nav>
+      <div class="theme-switch">
+        <div class="theme-label">切换配色</div>
+        <div class="theme-buttons">
+          <button v-for="t in [{v:'simple',l:'简'},{v:'business',l:'商'},{v:'standard',l:'标'},{v:'dark',l:'深'}]" :key="t.v"
+                  :class="['theme-btn', { active: userStore.theme === t.v }]" @click="switchTheme(t.v)">{{ t.l }}</button>
+        </div>
+      </div>
     </aside>
 
     <div class="shell">
@@ -165,6 +179,11 @@ async function doLogout() {
 .nav-item { padding: 9px 18px; font-size: 14px; cursor: pointer; border-left: 3px solid transparent; }
 .nav-item:hover { background: rgba(255,255,255,.08); }
 .nav-item.active { background: var(--am-brand); color: #fff; border-left-color: #9fc0ff; }
+.theme-switch { margin-top: 16px; padding: 12px 18px; border-top: 1px solid rgba(255,255,255,.12); }
+.theme-label { font-size: 11px; opacity: .55; margin-bottom: 8px; }
+.theme-buttons { display: flex; gap: 6px; }
+.theme-btn { flex: 1; background: transparent; border: 1px solid rgba(255,255,255,.3); color: #c9d8f0; border-radius: 4px; padding: 4px 0; cursor: pointer; }
+.theme-btn.active { background: var(--am-brand); border-color: var(--am-brand); color: #fff; }
 .shell { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .topbar { height: 56px; background: #fff; border-bottom: 1px solid var(--am-line); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
 .top-left, .top-right { display: flex; align-items: center; gap: 12px; }
