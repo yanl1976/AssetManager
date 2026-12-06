@@ -72,6 +72,51 @@ docker compose ps
 docker compose logs -f backend
 ```
 
+### 分服务启动 / 重启
+
+```bash
+cd /opt/asset-manager
+
+# 仅数据库
+docker compose up -d mysql
+
+# 仅后端（代码有改动时加 --build 重新打镜像）
+docker compose up -d backend
+docker compose up -d --build backend
+
+# 仅前端（前端代码有改动时加 --build 重新打镜像）
+docker compose up -d frontend
+docker compose up -d --build frontend
+
+# 重启单个服务（不重建镜像）
+docker compose restart backend
+docker compose restart frontend
+docker compose restart mysql
+
+# 停止 / 启动全部
+docker compose down
+docker compose up -d
+```
+
+### 数据库初始化与连接
+
+```bash
+cd /opt/asset-manager
+
+# 首次建表（schema.sql 为 CREATE TABLE IF NOT EXISTS，可重复执行补缺失表）
+docker compose exec -T mysql mysql -uroot -p"$MYSQL_ROOT_PASSWORD" asset_manager < backend/src/main/resources/db/schema.sql
+
+# 进入 MySQL 命令行（容器外本机操作）
+docker compose exec mysql mysql -uroot -p"$MYSQL_ROOT_PASSWORD" asset_manager
+
+# 执行任意 SQL（不进入交互）
+docker compose exec -T mysql mysql -uroot -p"$MYSQL_ROOT_PASSWORD" asset_manager -e "SELECT COUNT(*) FROM asset;"
+
+# 迁移旧数据（只读旧 SQLite，幂等 upsert）
+python scripts/migrate_legacy.py --dry-run
+python scripts/migrate_legacy.py
+```
+
 服务端口：前端 `9100`、后端 `9200`、MySQL 仅本机 `9300`（详见 `docs/生产机端口分配表.md`）。
 
 ## 文档索引
