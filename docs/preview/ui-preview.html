@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AssetManager UI 预览稿 v1</title>
+<style>
+  :root{
+    --brand:#1E5EFF; --brand-dark:#123A8C; --navy:#0F2E5C;
+    --bg:#F4F7FB; --card:#FFFFFF; --text:#1F2937; --muted:#6B7280;
+    --line:#E5EAF2; --success:#16A34A; --warn:#F59E0B; --danger:#DC2626;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif;background:var(--bg);color:var(--text)}
+  .banner{background:var(--navy);color:#fff;padding:10px 24px;font-size:13px}
+  .banner b{color:#9FC0FF}
+  .section-title{padding:20px 24px 0;font-size:18px;font-weight:700}
+  .section-note{padding:4px 24px 18px;color:var(--muted);font-size:13px}
+
+  /* 登录页 */
+  .login-wrap{display:flex;min-height:420px;margin:0 24px 28px;background:linear-gradient(120deg,#0F2E5C 0%,#1E5EFF 100%);border-radius:14px;overflow:hidden}
+  .login-left{flex:1;padding:56px;color:#fff}
+  .login-left h1{font-size:34px;margin:0 0 12px}
+  .login-left p{opacity:.85;line-height:1.8;max-width:420px}
+  .login-right{width:380px;background:#fff;display:flex;align-items:center;justify-content:center}
+  .login-card{width:300px}
+  .login-card h2{margin:0 0 24px;font-size:22px}
+  .field{margin-bottom:16px}
+  .field label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+  .field input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:8px;font-size:14px;outline:none}
+  .field input:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(30,94,255,.12)}
+  .btn{background:var(--brand);color:#fff;border:none;border-radius:8px;padding:11px 18px;font-size:14px;cursor:pointer;width:100%}
+  .btn:hover{background:var(--brand-dark)}
+
+  /* 主框架 */
+  .app{display:flex;min-height:640px;margin:0 24px 32px;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .sidebar{width:220px;background:var(--navy);color:#C9D8F0;padding:18px 0}
+  .logo{padding:0 20px 18px;color:#fff;font-weight:700;font-size:17px;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:12px}
+  .nav-group{padding:12px 20px 6px;font-size:11px;letter-spacing:1px;opacity:.6}
+  .nav-item{padding:10px 20px;font-size:14px;cursor:pointer}
+  .nav-item.active{background:var(--brand);color:#fff;border-left:3px solid #9FC0FF}
+  .main{flex:1;display:flex;flex-direction:column;min-width:0}
+  .topbar{height:56px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 24px}
+  .crumb{color:var(--muted);font-size:13px}
+  .user{display:flex;align-items:center;gap:10px;font-size:13px}
+  .avatar{width:30px;height:30px;background:var(--brand);color:#fff;border-radius:50%;display:grid;place-items:center}
+  .content{padding:20px 24px;background:var(--bg);flex:1}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+  .kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px}
+  .kpi .label{font-size:13px;color:var(--muted)}
+  .kpi .value{font-size:26px;font-weight:700;margin-top:8px}
+  .kpi .trend{font-size:12px;color:var(--success);margin-top:4px}
+  .cards{display:grid;grid-template-columns:1.3fr 1fr;gap:14px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px}
+  .card h3{margin:0 0 14px;font-size:15px}
+  .bars{display:flex;align-items:flex-end;gap:18px;height:120px;padding-top:10px}
+  .bar{width:42px;background:var(--brand);border-radius:4px 4px 0 0;position:relative}
+  .bar span{position:absolute;bottom:-20px;left:0;right:0;text-align:center;font-size:11px;color:var(--muted)}
+  .legend li{font-size:13px;line-height:2.1;display:flex;justify-content:space-between}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px}
+
+  .toolbar{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+  .toolbar input,.toolbar select{padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13px;background:#fff}
+  .toolbar .primary{margin-left:auto;width:auto;background:var(--brand);color:#fff;border:none;border-radius:7px;padding:9px 16px;font-size:13px;cursor:pointer}
+  table{width:100%;border-collapse:collapse;background:#fff;font-size:13px}
+  th,td{padding:11px 10px;text-align:left;border-bottom:1px solid var(--line)}
+  th{background:#F8FAFD;color:#374151;font-weight:600}
+  .tag{padding:3px 9px;border-radius:12px;font-size:12px}
+  .tag.in{background:#E8F7EE;color:var(--success)}
+  .tag.out{background:#FFF4E5;color:#B45309}
+  .tag.scrap{background:#FEECEC;color:var(--danger)}
+  .states{display:flex;gap:10px;margin-top:16px;font-size:12px;color:var(--muted)}
+  .state{padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:#fff}
+  @media(max-width:900px){.sidebar{width:64px}.nav-item,.nav-group,.logo span{display:none}.kpis{grid-template-columns:repeat(2,1fr)}.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="banner">静态预览稿 v1 · 尚未确认，确认后才写正式 Vue 页面 · 建议色板：主色 <b>#1E5EFF</b> / 导航 <b>#0F2E5C</b> / 背景 #F4F7FB</div>
+
+<div class="section-title">① 登录页</div>
+<div class="section-note">品牌 Logo 位暂用文字占位；正式版由环境变量注入系统名称。</div>
+<div class="login-wrap">
+  <div class="login-left">
+    <h1>企业资产管理系统</h1>
+    <p>资产全生命周期管理 · 台账 / 领用归还 / 维修 / 报废 / 库存 / 报表<br/>统一权限与数据作用域，历史数据完整迁移。</p>
+  </div>
+  <div class="login-right">
+    <div class="login-card">
+      <h2>账号登录</h2>
+      <div class="field"><label>用户名</label><input value="admin" readonly /></div>
+      <div class="field"><label>密码</label><input type="password" value="placeholder" readonly /></div>
+      <button class="btn">登 录</button>
+    </div>
+  </div>
+</div>
+
+<div class="section-title">② 驾驶舱 + ③ 资产台账</div>
+<div class="section-note">左侧菜单沿用旧系统信息架构；驾驶舱展示 KPI 与分布图；列表页含筛选、分页、空态/加载态/错误态。</div>
+<div class="app">
+  <aside class="sidebar">
+    <div class="logo"><span>▣ </span>企业资产管理</div>
+    <div class="nav-group">工作台</div>
+    <div class="nav-item active">驾驶舱</div>
+    <div class="nav-group">资产管理</div>
+    <div class="nav-item">资产台账</div>
+    <div class="nav-item">领用归还</div>
+    <div class="nav-item">审批中心</div>
+    <div class="nav-item">维修管理</div>
+    <div class="nav-item">报废处置</div>
+    <div class="nav-item">以旧换新</div>
+    <div class="nav-group">库存与基础</div>
+    <div class="nav-item">库存物资</div>
+    <div class="nav-item">供应商</div>
+    <div class="nav-item">组织与人员</div>
+    <div class="nav-group">系统</div>
+    <div class="nav-item">报表中心</div>
+    <div class="nav-item">系统管理</div>
+  </aside>
+  <div class="main">
+    <div class="topbar">
+      <div class="crumb">工作台 / 驾驶舱</div>
+      <div class="user"><div class="avatar">管</div>管理员 · admin</div>
+    </div>
+    <div class="content">
+      <div class="kpis">
+        <div class="kpi"><div class="label">资产总数</div><div class="value">843</div><div class="trend">含历史台账</div></div>
+        <div class="kpi"><div class="label">已借出</div><div class="value">638</div><div class="trend">借用中资产</div></div>
+        <div class="kpi"><div class="label">已报废</div><div class="value">124</div><div class="trend">待处置复核</div></div>
+        <div class="kpi"><div class="label">库存预警</div><div class="value" style="color:var(--warn)">0</div><div class="trend">低于最低库存</div></div>
+      </div>
+      <div class="cards">
+        <div class="card"><h3>资产状态分布</h3><div class="bars">
+          <div class="bar" style="height:64px"><span>在库 80</span></div>
+          <div class="bar" style="height:110px"><span>已借出 638</span></div>
+          <div class="bar" style="height:78px"><span>已报废 124</span></div>
+          <div class="bar" style="height:32px"><span>已处置 1</span></div>
+        </div></div>
+        <div class="card"><h3>快捷入口</h3><ul class="legend">
+          <li><span><i class="dot" style="background:var(--brand)"></i>资产登记</span><span>→</span></li>
+          <li><span><i class="dot" style="background:var(--success)"></i>借用登记</span><span>→</span></li>
+          <li><span><i class="dot" style="background:var(--warn)"></i>维修报修</span><span>→</span></li>
+          <li><span><i class="dot" style="background:var(--danger)"></i>报废申请</span><span>→</span></li>
+        </ul></div>
+      </div>
+      <div style="height:18px"></div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div style="padding:14px 16px;border-bottom:1px solid var(--line)"><b>资产台账</b></div>
+        <div style="padding:14px 16px">
+          <div class="toolbar">
+            <input placeholder="资产编号 / 名称 / 保管人" />
+            <select><option>全部状态</option><option>在库</option><option>已借出</option></select>
+            <select><option>全部组织</option><option>集团公司</option></select>
+            <button class="primary">+ 新增资产</button>
+          </div>
+          <table>
+            <thead><tr><th>资产编号</th><th>名称</th><th>分类</th><th>所属组织</th><th>保管人</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr><td>19A-074</td><td>打印机</td><td>办公设备</td><td>集团公司</td><td>邵宏刚</td><td><span class="tag out">已借出</span></td><td>查看 编辑</td></tr>
+              <tr><td>19A-121</td><td>台式电脑</td><td>计算机</td><td>集团公司</td><td>—</td><td><span class="tag scrap">已报废</span></td><td>查看 编辑</td></tr>
+              <tr><td>ZC20261206-A1B2C3</td><td>示例资产</td><td>未分类</td><td>集团公司</td><td>—</td><td><span class="tag in">在库</span></td><td>查看 编辑</td></tr>
+            </tbody>
+          </table>
+          <div class="states"><span class="state">共 843 条</span><span class="state">每页 12 条</span><span class="state">1 / 71</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

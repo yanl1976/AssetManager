@@ -52,11 +52,17 @@ public class BackupService {
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("fileName", fileName);
-        result.put("hostPath", target.toAbsolutePath().toString());
+        result.put("hostPath", displayPath(target));
         result.put("sizeBytes", Files.size(target));
         result.put("totalRows", total);
         result.put("tableCount", snapshots.size());
         return result;
+    }
+
+    private String displayPath(Path file) {
+        String hostDir = properties.getBackupHostDir();
+        if (hostDir == null || hostDir.isBlank()) return file.toAbsolutePath().toString();
+        return Path.of(hostDir, file.getFileName().toString()).toAbsolutePath().toString();
     }
 
     public List<Map<String, Object>> list() throws IOException {
@@ -70,7 +76,7 @@ public class BackupService {
                         try {
                             Map<String, Object> item = new LinkedHashMap<>();
                             item.put("fileName", p.getFileName().toString());
-                            item.put("hostPath", p.toAbsolutePath().toString());
+                            item.put("hostPath", displayPath(p));
                             item.put("sizeBytes", Files.size(p));
                             item.put("createdAt", Files.getLastModifiedTime(p).toString());
                             items.add(item);

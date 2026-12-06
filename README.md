@@ -58,10 +58,11 @@ npm --prefix frontend install && npm --prefix frontend run dev
 - `docs/现状分析报告.md`：旧系统静态事实与能力清单
 - `docs/探查记录.md`：证据与查询过程（EXP 编号，只增不删）
 - `docs/数据迁移方案.md`：表映射、关联键、校验 SQL、回滚方式
-- `docs/实施计划.md`：阶段划分与验收标准
+- `docs/导入导出模板.md`：资产台账 CSV 列契约（冻结版本 1.0.0）
+- `docs/实施计划.md`：阶段划分、验收标准与已验证事实
 - `docs/UI设计方案.md`：定制企业风格预览与确认记录
 - `DEPLOY.md` / `DEBUG.md`：部署与排障
 
 ## 当前状态
 
-实施中。以 `docs/实施计划.md` 为准；未完成项不得视为已交付。
+代码与部署资产已完成并通过本地编译/构建/接口验证；MySQL 实库迁移、Docker Compose 启动与浏览器交互验收需在目标机执行，详见 `docs/实施计划.md`。未完成项不得视为已交付，生产部署需用户单独下达指令。

@@ -74,8 +74,8 @@ public class SystemController {
         Map<String, String> data = new LinkedHashMap<>();
         data.put("systemName", properties.getSystemName());
         data.put("version", properties.getVersion());
-        data.put("uploadHostDir", properties.getUploadDir());
-        data.put("backupHostDir", properties.getBackupDir());
+        data.put("uploadHostDir", properties.getUploadHostDir());
+        data.put("backupHostDir", properties.getBackupHostDir());
         return Result.ok(data);
     }
 

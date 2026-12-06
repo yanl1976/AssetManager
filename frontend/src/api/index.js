@@ -1,0 +1,79 @@
+import request from './request'
+
+export const authApi = {
+  login: (data) => request.post('/auth/login', data),
+  me: () => request.get('/auth/me'),
+  changePassword: (data) => request.post('/auth/change-password', data),
+}
+
+export const assetApi = {
+  page: (params) => request.get('/assets/page', { params }),
+  get: (id) => request.get(`/assets/${id}`),
+  create: (data) => request.post('/assets', data),
+  update: (id, data) => request.put(`/assets/${id}`, data),
+  remove: (id) => request.delete(`/assets/${id}`),
+  nextNo: (categoryId) => request.get('/assets/next-no', { params: { categoryId } }),
+  exportUrl: '/api/v1/assets/export',
+  importUrl: '/api/v1/assets/import',
+}
+
+export const operationApi = {
+  borrow: (data) => request.post('/operations/borrow', data),
+  returnAsset: (data) => request.post('/operations/return', data),
+  transfer: (data) => request.post('/operations/transfer', data),
+  transactions: (params) => request.get('/operations/transactions', { params }),
+  repairs: (params) => request.get('/operations/repairs', { params }),
+  saveRepair: (data) => request.post('/operations/repairs', data),
+  deleteRepair: (id) => request.delete(`/operations/repairs/${id}`),
+  scrap: (params) => request.get('/operations/scrap', { params }),
+  applyScrap: (data) => request.post('/operations/scrap', data),
+  reviewScrap: (data) => request.post('/operations/scrap/review', data),
+  exchange: (params) => request.get('/operations/exchange', { params }),
+  applyExchange: (data) => request.post('/operations/exchange', data),
+  reviewExchange: (data) => request.post('/operations/exchange/review', data),
+}
+
+export const stockApi = {
+  items: (params) => request.get('/stock/items', { params }),
+  warnings: () => request.get('/stock/warnings'),
+  createItem: (data) => request.post('/stock/items', data),
+  updateItem: (id, data) => request.put(`/stock/items/${id}`, data),
+  deleteItem: (id) => request.delete(`/stock/items/${id}`),
+  move: (data) => request.post('/stock/move', data),
+  records: (params) => request.get('/stock/records', { params }),
+}
+
+export const reportApi = {
+  overview: () => request.get('/reports/overview'),
+  byCategory: () => request.get('/reports/by-category'),
+  byOrganization: () => request.get('/reports/by-organization'),
+}
+
+export const systemApi = {
+  info: () => request.get('/system/info'),
+  version: () => request.get('/system/version'),
+  users: () => request.get('/system/users'),
+  createUser: (data) => request.post('/system/users', data),
+  updateUser: (id, data) => request.put(`/system/users/${id}`, data),
+  deleteUser: (id) => request.delete(`/system/users/${id}`),
+  roles: () => request.get('/system/roles'),
+  logs: (params) => request.get('/system/logs', { params }),
+  configs: () => request.get('/system/configs'),
+  saveConfig: (data) => request.put('/system/configs', data),
+  settings: () => request.get('/system/settings'),
+  saveSetting: (data) => request.put('/system/settings', data),
+  backups: () => request.get('/system/backups'),
+  createBackup: () => request.post('/system/backups'),
+}
+
+export const fileApi = {
+  uploadUrl: '/api/v1/files/upload',
+}
+
+export const genericApi = {
+  list: (path) => request.get(`/${path}/list`),
+  get: (path, id) => request.get(`/${path}/${id}`),
+  create: (path, data) => request.post(`/${path}`, data),
+  update: (path, id, data) => request.put(`/${path}/${id}`, data),
+  remove: (path, id) => request.delete(`/${path}/${id}`),
+}

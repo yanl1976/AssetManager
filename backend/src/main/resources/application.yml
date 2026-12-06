@@ -39,11 +39,14 @@ jwt:
   expire-minutes: ${JWT_EXPIRE_MINUTES:480}
 
 app:
-  upload-dir: ${UPLOAD_HOST_DIR:./uploads}
-  backup-dir: ${BACKUP_HOST_DIR:./backups}
+  upload-dir: ${APP_UPLOAD_DIR:./uploads}
+  backup-dir: ${APP_BACKUP_DIR:./backups}
+  upload-host-dir: ${UPLOAD_HOST_DIR:./uploads}
+  backup-host-dir: ${BACKUP_HOST_DIR:./backups}
   admin-password: ${ASSET_ADMIN_PASSWORD:}
   version: ${ASSET_VERSION:1.0.0}
   system-name: ${SYSTEM_NAME:企业资产管理系统}
+  cors-origins: ${CORS_ORIGINS:*}
 
 logging:
   level:
