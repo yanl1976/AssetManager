@@ -425,16 +425,12 @@ onMounted(() => { loadOptions(); load(); loadOverview() })
           <el-table-column prop="keeper" label="领用人" show-overflow-tooltip />
           <el-table-column label="原值" show-overflow-tooltip><template #default="{ row }">¥{{ Number(row.originalValue || 0).toFixed(2) }}</template></el-table-column>
           <el-table-column label="状态"><template #default="{ row }"><span class="ledger-status" :style="statusStyle(row.status)">{{ row.status || '-' }}</span></template></el-table-column>
-          <el-table-column label="操作" width="330" fixed="right">
+          <el-table-column label="操作" width="260" fixed="right">
             <template #default="{ row }">
-              <el-button size="small" type="info" plain @click="openDetail(row)">查看</el-button>
-              <el-button v-perm="'asset_edit'" size="small" type="warning" plain :disabled="['已报废','已处置'].includes(row.status)" @click="openDetail(row, true)">编辑</el-button>
-              <el-button v-perm="'asset_borrow'" size="small" type="primary" plain :disabled="row.status !== '在库'" @click="openAction('borrow', row)">借用</el-button>
-              <el-button v-perm="'asset_return'" size="small" type="success" plain :disabled="row.status !== '已借出'" @click="openAction('return', row)">归还</el-button>
-              <el-button v-perm="'repair_list'" size="small" type="warning" plain :disabled="!canRepair(row)" @click="openAction('repair', row)">维修</el-button>
-              <el-button v-perm="'asset_scrap'" size="small" type="danger" plain :disabled="!canScrap(row)" @click="openAction('scrap', row)">报废</el-button>
-              <el-button v-if="canTransfer(row)" v-perm="'asset_edit'" size="small" type="primary" plain @click="openTransfer(row)">转让</el-button>
-              <el-button v-if="userStore.profile?.role === 'admin'" size="small" type="danger" plain @click="remove(row)">删除</el-button>
+              <el-button size="small" type="info" @click="openDetail(row)">查看</el-button>
+              <el-button v-perm="'asset_edit'" size="small" type="warning" @click="openDetail(row, true)">编辑</el-button>
+              <el-button v-if="canTransfer(row)" v-perm="'asset_edit'" size="small" type="primary" @click="openTransfer(row)">转让</el-button>
+              <el-button v-if="userStore.profile?.role === 'admin'" size="small" type="danger" @click="remove(row)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
