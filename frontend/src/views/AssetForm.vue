@@ -123,7 +123,7 @@ async function save() {
         </el-form-item>
         <el-form-item label="所属组织 *"><el-select v-model="form.orgId" style="width: 260px"><el-option v-for="o in orgs" :key="o.id" :label="o.name" :value="o.id" /></el-select></el-form-item>
         <el-form-item label="固定资产编号"><el-input v-model="form.fixedAssetNumber" style="width: 260px" /></el-form-item>
-        <el-form-item label="状态"><el-select v-model="form.status" style="width: 260px"><el-option v-for="s in statuses" :key="s.id" :label="s.name" :value="s.name" /></el-select></el-form-item>
+        <el-form-item label="状态"><el-select v-model="form.status" :disabled="editing" style="width: 260px"><el-option v-for="s in statuses" :key="s.id" :label="s.name" :value="s.name" /></el-select></el-form-item>
         <el-form-item label="登记日期"><el-date-picker v-model="form.registerDate" type="date" value-format="YYYY-MM-DD" style="width: 260px" /></el-form-item>
         <el-form-item label="设备分类 *">
           <el-select v-model="form.categoryId" style="width: 260px"><el-option v-for="c in categories.filter(x => !x.parentId || [19,32].includes(x.parentId))" :key="c.id" :label="c.name" :value="c.id" /></el-select>
@@ -132,14 +132,14 @@ async function save() {
           <el-select v-model="form.subCategoryId" clearable placeholder="子分类" style="width: 260px"><el-option v-for="c in subCategories" :key="c.id" :label="c.name" :value="c.id" /></el-select>
         </el-form-item>
         <el-form-item label="使用人">
-          <el-input v-model="personKeyword" placeholder="搜索..." style="width: 150px" @keyup.enter="searchPerson" />
-          <el-button link type="primary" @click="searchPerson">搜索</el-button>
-          <el-button link type="primary" @click="openPersonPopup">弹窗选择</el-button>
-          <el-select v-model="form.keeper" filterable allow-create placeholder="选择或输入" style="width: 180px" @change="onKeeperChange">
+          <el-input v-model="personKeyword" :disabled="editing" placeholder="搜索..." style="width: 150px" @keyup.enter="searchPerson" />
+          <el-button link type="primary" :disabled="editing" @click="searchPerson">搜索</el-button>
+          <el-button link type="primary" :disabled="editing" @click="openPersonPopup">弹窗选择</el-button>
+          <el-select v-model="form.keeper" :disabled="editing" filterable allow-create placeholder="选择或输入" style="width: 180px" @change="onKeeperChange">
             <el-option v-for="k in keepers" :key="k" :label="k" :value="k" />
           </el-select>
         </el-form-item>
-        <el-form-item label="部门"><el-select v-model="form.dept" clearable filterable allow-create style="width: 260px"><el-option v-for="o in orgs" :key="o.id" :label="o.name" :value="o.name" /></el-select></el-form-item>
+        <el-form-item label="部门"><el-select v-model="form.dept" :disabled="editing" clearable filterable allow-create style="width: 260px"><el-option v-for="o in orgs" :key="o.id" :label="o.name" :value="o.name" /></el-select></el-form-item>
       </el-form>
     </div>
 

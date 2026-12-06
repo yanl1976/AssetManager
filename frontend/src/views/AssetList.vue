@@ -489,9 +489,9 @@ onMounted(() => { loadOptions(); load() })
 
               <div class="drawer-section-title">👤 使用信息</div>
               <el-row :gutter="10">
-                <el-col :span="8"><el-form-item label="状态"><el-select v-model="form.status" style="width: 100%"><el-option v-for="s in statuses" :key="s.id" :label="s.name" :value="s.name" /></el-select></el-form-item></el-col>
-                <el-col :span="8"><el-form-item label="领用人"><el-autocomplete v-model="form.keeper" :fetch-suggestions="queryKeeper" @select="pickKeeper" placeholder="输入姓名搜索" style="width: 100%" /></el-form-item></el-col>
-                <el-col :span="8"><el-form-item label="使用部门"><el-input v-model="form.dept" /></el-form-item></el-col>
+                <el-col :span="8"><el-form-item label="状态"><el-select v-model="form.status" disabled style="width: 100%"><el-option v-for="s in statuses" :key="s.id" :label="s.name" :value="s.name" /></el-select></el-form-item></el-col>
+                <el-col :span="8"><el-form-item label="领用人"><el-input v-model="form.keeper" disabled /></el-form-item></el-col>
+                <el-col :span="8"><el-form-item label="使用部门"><el-input v-model="form.dept" disabled /></el-form-item></el-col>
                 <el-col :span="8"><el-form-item label="存放位置"><el-input v-model="form.location" /></el-form-item></el-col>
                 <el-col :span="8"><el-form-item label="固定资产编号"><el-input v-model="form.fixedAssetNumber" /></el-form-item></el-col>
                 <el-col :span="8"><el-form-item label="采购批次"><el-input v-model="form.batchNumber" /></el-form-item></el-col>

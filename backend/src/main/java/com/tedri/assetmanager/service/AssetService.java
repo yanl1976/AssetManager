@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -31,6 +32,19 @@ public class AssetService {
     public static final String STATUS_REPAIRING = "维修中";
     public static final String STATUS_SCRAPPED = "已报废";
     public static final String STATUS_DISPOSED = "已处置";
+    public static final Set<String> VALID_STATUSES = Set.of(
+            STATUS_IN_STOCK, STATUS_BORROWED, STATUS_REPAIRING, STATUS_SCRAPPED, STATUS_DISPOSED);
+
+    /** CSV 导入状态归一：旧值按确认口径映射，非法值拒绝入库。 */
+    public static String normalizeStatus(String value) {
+        if (value == null || value.isBlank()) return STATUS_IN_STOCK;
+        String normalized = value.trim();
+        if ("在用".equals(normalized)) return STATUS_BORROWED;
+        if ("维修".equals(normalized)) return STATUS_REPAIRING;
+        if ("已废弃".equals(normalized)) return STATUS_SCRAPPED;
+        if (VALID_STATUSES.contains(normalized)) return normalized;
+        throw new IllegalArgumentException("未知资产状态：" + normalized);
+    }
 
     private final AssetMapper assetMapper;
     private final AssetTransactionMapper transactionMapper;
@@ -122,6 +136,21 @@ public class AssetService {
         asset.setId(null);
         assetMapper.insert(asset);
         return asset.getId();
+    }
+
+    /** CSV 导入建档：创建资产后追加一条“导入建档”流水，保证台账可从流水追溯。 */
+    @Transactional(rollbackFor = Exception.class)
+    public Long createFromImport(Asset asset) {
+        Long id = create(asset);
+        LocalDate date = asset.getRegisterDate() == null ? LocalDate.now() : asset.getRegisterDate();
+        AssetTransaction tx = newTx(id, "导入建档", STATUS_IN_STOCK, asset.getStatus());
+        tx.setToUser(asset.getKeeper());
+        tx.setToDept(asset.getDept());
+        tx.setApplyDate(date);
+        tx.setHandleDate(date);
+        tx.setRemark("CSV导入建档");
+        transactionMapper.insert(tx);
+        return id;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -251,6 +280,12 @@ public class AssetService {
     }
 
     public void save(Asset asset) {
+        Asset existing = requireScoped(asset.getId());
+        asset.setStatus(existing.getStatus());
+        asset.setStatusId(existing.getStatusId());
+        asset.setKeeper(existing.getKeeper());
+        asset.setDept(existing.getDept());
+        asset.setDeleted(existing.getDeleted());
         assetMapper.updateById(asset);
     }
 

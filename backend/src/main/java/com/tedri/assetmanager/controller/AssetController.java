@@ -141,7 +141,7 @@ public class AssetController {
                 if (line.isBlank()) continue;
                 try {
                     Asset asset = toAsset(parseLine(line), indexes);
-                    assetService.create(asset);
+                    assetService.createFromImport(asset);
                     imported++;
                 } catch (Exception ex) {
                     errors.add("第" + rowNo + "行：" + ex.getMessage());
@@ -168,7 +168,7 @@ public class AssetController {
         if (!date.isEmpty()) asset.setPurchaseDate(LocalDate.parse(date));
         String price = cell(cells, indexes, "购置金额");
         if (!price.isEmpty()) asset.setPurchasePrice(new BigDecimal(price));
-        asset.setStatus(cell(cells, indexes, "状态"));
+        asset.setStatus(AssetService.normalizeStatus(cell(cells, indexes, "状态")));
         asset.setKeeper(cell(cells, indexes, "保管人"));
         asset.setDept(cell(cells, indexes, "部门"));
         return asset;
