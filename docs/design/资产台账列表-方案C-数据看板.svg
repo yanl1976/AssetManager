@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" font-family="Microsoft YaHei, PingFang SC, sans-serif">
+  <defs>
+    <linearGradient id="bgC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0fdfa"/><stop offset="1" stop-color="#f8fafc"/></linearGradient>
+    <linearGradient id="tealC" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f766e"/><stop offset="1" stop-color="#14b8a6"/></linearGradient>
+    <filter id="shadowC" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="3" stdDeviation="5" flood-color="#0f766e" flood-opacity="0.08"/></filter>
+  </defs>
+  <rect width="1440" height="900" fill="url(#bgC)"/>
+
+  <!-- Sidebar -->
+  <rect x="0" y="0" width="200" height="900" fill="#ffffff" stroke="#ccfbf1"/>
+  <rect x="20" y="20" width="160" height="40" rx="10" fill="url(#tealC)"/>
+  <text x="40" y="46" fill="#fff" font-size="15" font-weight="700">◈ 资产中心</text>
+  <text x="24" y="94" fill="#94a3b8" font-size="11" letter-spacing="2">总览</text>
+  <rect x="12" y="108" width="176" height="40" rx="8" fill="#f0fdfa"/>
+  <text x="32" y="134" fill="#0f766e" font-size="14" font-weight="600">▦  资产台账</text>
+  <text x="32" y="172" fill="#64748b" font-size="14">◫  数据看板</text>
+  <text x="32" y="212" fill="#64748b" font-size="14">⇄  领用归还</text>
+  <text x="32" y="252" fill="#64748b" font-size="14">⚒  设备维修</text>
+  <text x="32" y="292" fill="#64748b" font-size="14">✓  审批管理</text>
+  <text x="24" y="344" fill="#94a3b8" font-size="11" letter-spacing="2">管理</text>
+  <text x="32" y="378" fill="#64748b" font-size="14">⌗  资产分类</text>
+  <text x="32" y="418" fill="#64748b" font-size="14">⌂  组织架构</text>
+
+  <!-- Header -->
+  <rect x="200" y="0" width="1240" height="60" fill="#ffffff" stroke="#e2e8f0"/>
+  <text x="232" y="38" fill="#0f172a" font-size="18" font-weight="700">资产台账</text>
+  <rect x="1120" y="16" width="240" height="30" rx="15" fill="#f0fdfa" stroke="#99f6e4"/>
+  <text x="1140" y="36" fill="#0f766e" font-size="12">🟢 数据已同步 · 刚刚</text>
+  <circle cx="1392" cy="30" r="14" fill="#ccfbf1"/>
+  <text x="1386" y="35" fill="#0f766e" font-size="12">张</text>
+
+  <!-- KPI row -->
+  <g filter="url(#shadowC)">
+    <rect x="224" y="80" width="288" height="96" rx="10" fill="#fff" stroke="#e2e8f0"/>
+    <rect x="528" y="80" width="288" height="96" rx="10" fill="#fff" stroke="#e2e8f0"/>
+    <rect x="832" y="80" width="288" height="96" rx="10" fill="#fff" stroke="#e2e8f0"/>
+    <rect x="1136" y="80" width="280" height="96" rx="10" fill="#fff" stroke="#e2e8f0"/>
+  </g>
+  <circle cx="252" cy="106" r="12" fill="#ccfbf1"/><text x="247" y="111" fill="#0f766e" font-size="12">▦</text>
+  <text x="274" y="111" fill="#64748b" font-size="12">资产总数</text>
+  <text x="240" y="150" fill="#0f172a" font-size="26" font-weight="700">843</text>
+  <text x="320" y="148" fill="#059669" font-size="11">↑ 12</text>
+  <circle cx="556" cy="106" r="12" fill="#d1fae5"/><text x="551" y="111" fill="#059669" font-size="12">✓</text>
+  <text x="578" y="111" fill="#64748b" font-size="12">在库可用</text>
+  <text x="544" y="150" fill="#059669" font-size="26" font-weight="700">612</text>
+  <text x="620" y="148" fill="#94a3b8" font-size="11">72.6%</text>
+  <circle cx="860" cy="106" r="12" fill="#fef3c7"/><text x="855" y="111" fill="#d97706" font-size="12">⇄</text>
+  <text x="882" y="111" fill="#64748b" font-size="12">已借出</text>
+  <text x="848" y="150" fill="#d97706" font-size="26" font-weight="700">198</text>
+  <text x="928" y="148" fill="#94a3b8" font-size="11">23.5%</text>
+  <circle cx="1164" cy="106" r="12" fill="#e0e7ff"/><text x="1159" y="111" fill="#4f46e5" font-size="12">⚒</text>
+  <text x="1186" y="111" fill="#64748b" font-size="12">维修中</text>
+  <text x="1152" y="150" fill="#4f46e5" font-size="26" font-weight="700">21</text>
+  <text x="1210" y="148" fill="#94a3b8" font-size="11">2.5%</text>
+
+  <!-- Filter bar -->
+  <rect x="224" y="196" width="1192" height="56" rx="10" fill="#fff" stroke="#e2e8f0" filter="url(#shadowC)"/>
+  <rect x="242" y="208" width="210" height="32" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="258" y="229" fill="#94a3b8" font-size="12">🔍  编号 / 名称 / 品牌</text>
+  <rect x="464" y="208" width="120" height="32" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="478" y="229" fill="#64748b" font-size="12">全部分类 ▾</text>
+  <rect x="596" y="208" width="120" height="32" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="610" y="229" fill="#64748b" font-size="12">全部部门 ▾</text>
+  <rect x="728" y="208" width="120" height="32" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="742" y="229" fill="#64748b" font-size="12">全部状态 ▾</text>
+  <rect x="860" y="208" width="72" height="32" rx="8" fill="url(#tealC)"/>
+  <text x="876" y="229" fill="#fff" font-size="12">查询</text>
+  <rect x="942" y="208" width="72" height="32" rx="8" fill="#fff" stroke="#e2e8f0"/>
+  <text x="958" y="229" fill="#64748b" font-size="12">重置</text>
+  <rect x="1030" y="208" width="88" height="32" rx="8" fill="#fff" stroke="#e2e8f0"/>
+  <text x="1044" y="229" fill="#475569" font-size="12">⬆ 导入</text>
+  <rect x="1128" y="208" width="88" height="32" rx="8" fill="#fff" stroke="#e2e8f0"/>
+  <text x="1142" y="229" fill="#475569" font-size="12">⬇ 导出</text>
+  <rect x="1228" y="208" width="172" height="32" rx="8" fill="#059669"/>
+  <text x="1242" y="229" fill="#fff" font-size="12">＋ 新增资产</text>
+
+  <!-- Quick filters -->
+  <text x="224" y="286" fill="#64748b" font-size="12">常用筛选</text>
+  <rect x="306" y="270" width="82" height="26" rx="13" fill="#ccfbf1"/><text x="320" y="288" fill="#0f766e" font-size="11">全部资产</text>
+  <rect x="398" y="270" width="82" height="26" rx="13" fill="#fff" stroke="#e2e8f0"/><text x="412" y="288" fill="#475569" font-size="11">信息中心</text>
+  <rect x="490" y="270" width="96" height="26" rx="13" fill="#fff" stroke="#e2e8f0"/><text x="504" y="288" fill="#475569" font-size="11">产品检验部</text>
+  <rect x="596" y="270" width="82" height="26" rx="13" fill="#fff" stroke="#e2e8f0"/><text x="610" y="288" fill="#475569" font-size="11">已借出</text>
+  <rect x="688" y="270" width="82" height="26" rx="13" fill="#fff" stroke="#e2e8f0"/><text x="702" y="288" fill="#475569" font-size="11">待归还</text>
+
+  <!-- Table -->
+  <rect x="224" y="308" width="1192" height="512" rx="10" fill="#fff" stroke="#e2e8f0" filter="url(#shadowC)"/>
+  <rect x="224" y="308" width="1192" height="40" fill="#f0fdfa"/>
+  <text x="242" y="334" fill="#0f766e" font-size="12" font-weight="600">☐</text>
+  <text x="272" y="334" fill="#0f766e" font-size="12" font-weight="600">资产编号</text>
+  <text x="390" y="334" fill="#0f766e" font-size="12" font-weight="600">资产名称</text>
+  <text x="560" y="334" fill="#0f766e" font-size="12" font-weight="600">分类</text>
+  <text x="680" y="334" fill="#0f766e" font-size="12" font-weight="600">领用人</text>
+  <text x="800" y="334" fill="#0f766e" font-size="12" font-weight="600">部门</text>
+  <text x="950" y="334" fill="#0f766e" font-size="12" font-weight="600">状态</text>
+  <text x="1080" y="334" fill="#0f766e" font-size="12" font-weight="600">操作</text>
+  <line x1="224" y1="348" x2="1416" y2="348" stroke="#ccfbf1"/>
+  <g font-size="12" fill="#334155">
+    <text x="242" y="380">☐</text><text x="272" y="380">19A-074</text><text x="390" y="380">打印机</text><text x="560" y="380">办公设备</text><text x="680" y="380">邵宏刚</text><text x="800" y="380">产品检验部</text>
+    <rect x="950" y="364" width="48" height="22" rx="11" fill="#ccfbf1"/><text x="960" y="379" fill="#0f766e" font-size="11">在库</text>
+    <circle cx="1088" cy="375" r="13" fill="#f0fdfa"/><text x="1083" y="380" fill="#0f766e" font-size="11">眼</text>
+    <rect x="1110" y="364" width="48" height="22" rx="8" fill="#f0fdfa"/><text x="1118" y="379" fill="#0f766e" font-size="11">借用</text>
+    <text x="1172" y="379" fill="#94a3b8" font-size="14">···</text>
+  </g>
+  <line x1="224" y1="396" x2="1416" y2="396" stroke="#f1f5f9"/>
+  <g font-size="12" fill="#334155">
+    <text x="242" y="428">☐</text><text x="272" y="428">19A-610</text><text x="390" y="428">台式电脑</text><text x="560" y="428">计算机</text><text x="680" y="428">李海亮</text><text x="800" y="428">信息中心</text>
+    <rect x="950" y="412" width="60" height="22" rx="11" fill="#fef3c7"/><text x="958" y="427" fill="#b45309" font-size="11">已借出</text>
+    <circle cx="1088" cy="423" r="13" fill="#f0fdfa"/><text x="1083" y="428" fill="#0f766e" font-size="11">眼</text>
+    <rect x="1110" y="412" width="48" height="22" rx="8" fill="#ecfdf5"/><text x="1118" y="427" fill="#059669" font-size="11">归还</text>
+    <text x="1172" y="427" fill="#94a3b8" font-size="14">···</text>
+  </g>
+  <line x1="224" y1="444" x2="1416" y2="444" stroke="#f1f5f9"/>
+  <g font-size="12" fill="#334155">
+    <text x="242" y="476">☐</text><text x="272" y="476">TCSB-G-006</text><text x="390" y="476">打印机</text><text x="560" y="476">办公设备</text><text x="680" y="476">王强</text><text x="800" y="476">办公室</text>
+    <rect x="950" y="460" width="60" height="22" rx="11" fill="#e0e7ff"/><text x="958" y="475" fill="#4338ca" font-size="11">维修中</text>
+    <circle cx="1088" cy="471" r="13" fill="#f0fdfa"/><text x="1083" y="476" fill="#0f766e" font-size="11">眼</text>
+    <rect x="1110" y="460" width="48" height="22" rx="8" fill="#f1f5f9"/><text x="1118" y="475" fill="#64748b" font-size="11">送修</text>
+    <text x="1172" y="475" fill="#94a3b8" font-size="14">···</text>
+  </g>
+  <line x1="224" y1="492" x2="1416" y2="492" stroke="#f1f5f9"/>
+  <g font-size="12" fill="#334155">
+    <text x="242" y="524">☐</text><text x="272" y="524">DGY-019</text><text x="390" y="524">笔记本电脑</text><text x="560" y="524">计算机</text><text x="680" y="524">-</text><text x="800" y="524">信息中心</text>
+    <rect x="950" y="508" width="48" height="22" rx="11" fill="#ccfbf1"/><text x="960" y="523" fill="#0f766e" font-size="11">在库</text>
+    <circle cx="1088" cy="519" r="13" fill="#f0fdfa"/><text x="1083" y="524" fill="#0f766e" font-size="11">眼</text>
+    <rect x="1110" y="508" width="48" height="22" rx="8" fill="#f0fdfa"/><text x="1118" y="523" fill="#0f766e" font-size="11">借用</text>
+    <text x="1172" y="523" fill="#94a3b8" font-size="14">···</text>
+  </g>
+  <line x1="224" y1="540" x2="1416" y2="540" stroke="#f1f5f9"/>
+  <g font-size="12" fill="#334155">
+    <text x="242" y="572">☐</text><text x="272" y="572">19A-768</text><text x="390" y="572">工作站</text><text x="560" y="572">计算机</text><text x="680" y="572">-</text><text x="800" y="572">电源事业部</text>
+    <rect x="950" y="556" width="48" height="22" rx="11" fill="#f1f5f9"/><text x="960" y="571" fill="#64748b" font-size="11">已报废</text>
+    <circle cx="1088" cy="567" r="13" fill="#f0fdfa"/><text x="1083" y="572" fill="#0f766e" font-size="11">眼</text>
+    <text x="1172" y="571" fill="#94a3b8" font-size="14">···</text>
+  </g>
+  <!-- pagination -->
+  <line x1="224" y1="752" x2="1416" y2="752" stroke="#e2e8f0"/>
+  <text x="242" y="786" fill="#64748b" font-size="12">共 843 条 · 每页 12 条</text>
+  <rect x="1284" y="770" width="28" height="28" rx="6" fill="url(#tealC)"/><text x="1293" y="789" fill="#fff" font-size="12">1</text>
+  <rect x="1320" y="770" width="28" height="28" rx="6" fill="#fff" stroke="#e2e8f0"/><text x="1329" y="789" fill="#64748b" font-size="12">2</text>
+  <rect x="1356" y="770" width="28" height="28" rx="6" fill="#fff" stroke="#e2e8f0"/><text x="1365" y="789" fill="#64748b" font-size="12">3</text>
+  <rect x="1392" y="770" width="24" height="28" rx="6" fill="#fff" stroke="#e2e8f0"/><text x="1397" y="789" fill="#64748b" font-size="12">›</text>
+</svg>

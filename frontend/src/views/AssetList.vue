@@ -2,13 +2,14 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { assetApi, genericApi, operationApi, organizationApi, publicApi } from '../api'
+import { assetApi, genericApi, operationApi, organizationApi, publicApi, reportApi } from '../api'
 import { useUserStore } from '../store/user'
 
 const router = useRouter()
 const userStore = useUserStore()
 const filters = reactive({ keyword: '', status: '', orgId: null, orgIds: '', categoryId: null, dept: '' })
 const pageData = ref({ records: [], total: 0 })
+const overview = ref({ assetCount: 0, byStatus: {} })
 const loading = ref(false)
 const current = ref(1)
 const size = ref(12)
@@ -26,6 +27,7 @@ const personResults = ref([])
 const actionVisible = ref(false)
 const actionType = ref('borrow')
 const actionForm = ref({})
+const actionAsset = ref(null)
 const uploadHeaders = computed(() => ({ Authorization: `Bearer ${localStorage.getItem('am_token') || ''}` }))
 const statuses = ref([])
 const organizations = ref([])
@@ -95,6 +97,16 @@ async function load() {
     loading.value = false
   }
 }
+
+const kpiCards = computed(() => {
+  const by = overview.value.byStatus || {}
+  return [
+    { label: '资产总数', value: overview.value.assetCount ?? pageData.value.total, tone: 'blue', icon: '▦' },
+    { label: '在库', value: by['在库'] || 0, tone: 'green', icon: '✓' },
+    { label: '已借出', value: by['已借出'] || 0, tone: 'amber', icon: '⇄' },
+    { label: '维修中', value: by['维修中'] || 0, tone: 'indigo', icon: '⚒' },
+  ]
+})
 
 function quickFilter(q) {
   activeQuick.value = q.key
@@ -208,10 +220,11 @@ function detailStep(delta) {
   if (target) openDetail(target)
 }
 
-function openAction(type) {
+function openAction(type, row) {
   actionType.value = type
   personResults.value = []
-  const a = detail.value || {}
+  actionAsset.value = row || detail.value || null
+  const a = actionAsset.value || {}
   const today = new Date().toISOString().slice(0, 10)
   if (type === 'borrow') actionForm.value = { assetNo: a.assetNo, assetName: a.name, toUser: '', toDept: '', borrowDate: today, remark: '' }
   else if (type === 'return') actionForm.value = { assetNo: a.assetNo, assetName: a.name, keeper: a.keeper || '', handler: '张东', returnDate: today, remark: '' }
@@ -231,7 +244,7 @@ function pickPerson(person) {
 }
 
 async function submitAction() {
-  const a = detail.value
+  const a = actionAsset.value || detail.value
   try {
     if (actionType.value === 'borrow') {
       if (!actionForm.value.toUser) { ElMessage.warning('请输入借用人'); return }
@@ -346,7 +359,13 @@ function typeTag(t) {
   return { '借用': 'primary', '归还': 'success', '转让': 'warning', '报废': 'danger', '送修': 'warning', '维修': 'info', '维修入库': 'success' }[t] || 'info'
 }
 
-onMounted(() => { loadOptions(); load() })
+function loadOverview() {
+  try {
+    reportApi.overview({ orgId: filters.orgId || undefined }).then((data) => { overview.value = data || {} })
+  } catch { /* 忽略 */ }
+}
+
+onMounted(() => { loadOptions(); load(); loadOverview() })
 </script>
 
 <template>
@@ -354,6 +373,15 @@ onMounted(() => { loadOptions(); load() })
     <div class="am-page-head">
       <h3>📋 资产台账 <span class="am-title-suffix">{{ titleSuffix }}</span></h3>
       <span class="am-total-badge">资产总数: {{ pageData.total }}</span>
+    </div>
+    <div class="ledger-kpi-row">
+      <div v-for="k in kpiCards" :key="k.label" class="ledger-kpi" :class="`tone-${k.tone}`">
+        <div class="ledger-kpi-icon">{{ k.icon }}</div>
+        <div class="ledger-kpi-body">
+          <div class="ledger-kpi-label">{{ k.label }}</div>
+          <div class="ledger-kpi-value">{{ k.value }}</div>
+        </div>
+      </div>
     </div>
     <div class="am-card">
       <div class="quick-filter">
@@ -386,7 +414,7 @@ onMounted(() => { loadOptions(); load() })
       <div v-if="loading" class="am-card"><el-skeleton :rows="5" animated /></div>
       <div v-else-if="!pageData.records.length" class="am-empty">暂无数据</div>
       <div v-else class="am-table-wrap">
-        <el-table :data="pageData.records" stripe border @selection-change="v => selectedIds = v.map(x => x.id)">
+        <el-table :data="pageData.records" stripe border class="ledger-table" :row-class-name="({ row }) => row.status === '已报废' || row.status === '已处置' ? 'row-inactive' : ''" @selection-change="v => selectedIds = v.map(x => x.id)">
           <el-table-column type="selection" width="42" />
           <el-table-column type="index" label="序号" width="52" :index="(i) => (current - 1) * size + i + 1" />
           <el-table-column prop="assetNo" label="资产编号" show-overflow-tooltip />
@@ -397,12 +425,16 @@ onMounted(() => { loadOptions(); load() })
           <el-table-column prop="keeper" label="领用人" show-overflow-tooltip />
           <el-table-column label="原值" show-overflow-tooltip><template #default="{ row }">¥{{ Number(row.originalValue || 0).toFixed(2) }}</template></el-table-column>
           <el-table-column label="状态"><template #default="{ row }"><span class="ledger-status" :style="statusStyle(row.status)">{{ row.status || '-' }}</span></template></el-table-column>
-          <el-table-column label="操作" width="260" fixed="right">
+          <el-table-column label="操作" width="330" fixed="right">
             <template #default="{ row }">
-              <el-button size="small" type="info" @click="openDetail(row)">查看</el-button>
-              <el-button v-perm="'asset_edit'" size="small" type="warning" @click="openDetail(row, true)">编辑</el-button>
-              <el-button v-if="canTransfer(row)" v-perm="'asset_edit'" size="small" type="primary" @click="openTransfer(row)">转让</el-button>
-              <el-button v-if="userStore.profile?.role === 'admin'" size="small" type="danger" @click="remove(row)">删除</el-button>
+              <el-button size="small" type="info" plain @click="openDetail(row)">查看</el-button>
+              <el-button v-perm="'asset_edit'" size="small" type="warning" plain :disabled="['已报废','已处置'].includes(row.status)" @click="openDetail(row, true)">编辑</el-button>
+              <el-button v-perm="'asset_borrow'" size="small" type="primary" plain :disabled="row.status !== '在库'" @click="openAction('borrow', row)">借用</el-button>
+              <el-button v-perm="'asset_return'" size="small" type="success" plain :disabled="row.status !== '已借出'" @click="openAction('return', row)">归还</el-button>
+              <el-button v-perm="'repair_list'" size="small" type="warning" plain :disabled="!canRepair(row)" @click="openAction('repair', row)">维修</el-button>
+              <el-button v-perm="'asset_scrap'" size="small" type="danger" plain :disabled="!canScrap(row)" @click="openAction('scrap', row)">报废</el-button>
+              <el-button v-if="canTransfer(row)" v-perm="'asset_edit'" size="small" type="primary" plain @click="openTransfer(row)">转让</el-button>
+              <el-button v-if="userStore.profile?.role === 'admin'" size="small" type="danger" plain @click="remove(row)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -669,10 +701,29 @@ onMounted(() => { loadOptions(); load() })
 .am-page-head h3 { margin: 0; font-size: 18px; }
 .am-title-suffix { font-size: 14px; font-weight: 400; }
 .am-total-badge { background: var(--am-brand); color: #fff; border-radius: 12px; padding: 4px 12px; font-size: 14px; }
+.ledger-kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+.ledger-kpi { display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--am-card); border: 1px solid var(--am-line); border-left: 4px solid var(--am-brand); border-radius: 10px; box-shadow: 0 2px 6px rgba(15,23,42,.05); }
+.ledger-kpi.tone-green { border-left-color: #10b981; }
+.ledger-kpi.tone-amber { border-left-color: #f59e0b; }
+.ledger-kpi.tone-indigo { border-left-color: #6366f1; }
+.ledger-kpi-icon { width: 36px; height: 36px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 16px; background: #eff6ff; color: #2563eb; }
+.tone-green .ledger-kpi-icon { background: #ecfdf5; color: #059669; }
+.tone-amber .ledger-kpi-icon { background: #fffbeb; color: #d97706; }
+.tone-indigo .ledger-kpi-icon { background: #eef2ff; color: #4f46e5; }
+.ledger-kpi-label { color: var(--am-muted); font-size: 13px; }
+.ledger-kpi-value { font-size: 26px; font-weight: 700; line-height: 1.2; }
 .quick-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--am-line); }
 .am-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 12px; }
 .am-quick-links { display: flex; gap: 10px; margin-top: 14px; }
 .ledger-status { display: inline-block; padding: 3px 10px; border-radius: 10px; font-size: 12px; line-height: 18px; white-space: nowrap; }
+.ledger-table :deep(.el-table__row) { background: var(--am-card); }
+.ledger-table :deep(.el-table__row--striped) { background: #f7fafc; }
+.ledger-table :deep(.el-table__row:hover > td) { background: #eaf2ff !important; }
+.ledger-table :deep(.el-table__row.row-inactive > td) { color: #94a3b8; }
+.ledger-table :deep(td.el-table__cell) { border-bottom: 1px solid #d6deea; }
+.ledger-table :deep(th.el-table__cell) { border-bottom: 1px solid #cbd5e1; }
+.ledger-table :deep(.el-button + .el-button) { margin-left: 4px; }
+.ledger-table :deep(.cell) { white-space: nowrap; }
 .detail-drawer { height: 100%; display: flex; flex-direction: column; }
 .drawer-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--am-line); }
 .drawer-title { font-size: 18px; font-weight: 700; }

@@ -20,7 +20,7 @@ async function submit() {
   try {
     const data = await authApi.login(form.value)
     userStore.setLogin(data)
-    router.push(route.query.redirect || '/dashboard')
+    router.push(route.query.redirect || '/assets')
   } catch (error) {
     ElMessage.error(error.message || '登录失败')
   } finally {

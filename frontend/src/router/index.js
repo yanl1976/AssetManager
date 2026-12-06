@@ -9,7 +9,7 @@ const routes = [
   {
     path: '/',
     component: MainLayout,
-    redirect: '/dashboard',
+    redirect: '/assets',
     children: [
       { path: 'dashboard', name: 'Dashboard', component: () => import('../views/Dashboard.vue'), meta: { title: '仪表盘' } },
       { path: 'assets', name: 'Assets', component: () => import('../views/AssetList.vue'), meta: { title: '资产台账' } },
@@ -57,7 +57,7 @@ const router = createRouter({
 router.beforeEach((to) => {
   const token = localStorage.getItem('am_token')
   if (!to.meta.public && !token) return { path: '/login', query: { redirect: to.fullPath } }
-  if (to.path === '/login' && token) return { path: '/' }
+  if (to.path === '/login' && token) return { path: '/assets' }
   return true
 })
 
