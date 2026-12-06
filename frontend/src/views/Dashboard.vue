@@ -2,8 +2,10 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { reportApi } from '../api'
+import OrgFilter from '../components/OrgFilter.vue'
 
 const router = useRouter()
+const orgId = ref(null)
 const data = ref(null)
 const loading = ref(true)
 const error = ref('')
@@ -16,7 +18,7 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    data.value = await reportApi.overview()
+    data.value = await reportApi.overview({ orgId: orgId.value || undefined })
   } catch (e) {
     error.value = e.message || '加载失败'
   } finally {
@@ -32,6 +34,7 @@ onMounted(load)
     <div v-if="loading" class="am-card"><el-skeleton :rows="6" animated /></div>
     <div v-else-if="error" class="am-card am-error">加载失败：{{ error }} <el-button link type="primary" @click="load">重试</el-button></div>
     <template v-else-if="data">
+      <div class="am-toolbar" style="justify-content: flex-end"><OrgFilter v-model="orgId" width="200px" @change="load" /></div>
       <div class="am-kpi-grid">
         <div class="am-card kpi"><div class="label">资产总数</div><div class="value">{{ data.assetCount }}</div><div class="sub">含历史台账</div></div>
         <div class="am-card kpi"><div class="label">已借出</div><div class="value">{{ data.borrowedCount }}</div><div class="sub">借用中资产</div></div>

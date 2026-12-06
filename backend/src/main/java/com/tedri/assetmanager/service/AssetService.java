@@ -10,6 +10,7 @@ import com.tedri.assetmanager.entity.Asset;
 import com.tedri.assetmanager.entity.AssetTransaction;
 import com.tedri.assetmanager.mapper.AssetMapper;
 import com.tedri.assetmanager.mapper.AssetTransactionMapper;
+import com.tedri.assetmanager.security.DataScopeService;
 import com.tedri.assetmanager.security.LoginUser;
 import com.tedri.assetmanager.security.SecurityUtils;
 import org.springframework.stereotype.Service;
@@ -31,10 +32,13 @@ public class AssetService {
 
     private final AssetMapper assetMapper;
     private final AssetTransactionMapper transactionMapper;
+    private final DataScopeService dataScope;
 
-    public AssetService(AssetMapper assetMapper, AssetTransactionMapper transactionMapper) {
+    public AssetService(AssetMapper assetMapper, AssetTransactionMapper transactionMapper,
+                        DataScopeService dataScope) {
         this.assetMapper = assetMapper;
         this.transactionMapper = transactionMapper;
+        this.dataScope = dataScope;
     }
 
     public IPage<Asset> page(long current, long size, String keyword, String status, Long orgId, Long categoryId) {
@@ -48,13 +52,7 @@ public class AssetService {
         if (status != null && !status.isBlank()) {
             wrapper.eq(Asset::getStatus, status);
         }
-        if (orgId != null) {
-            wrapper.eq(Asset::getOrgId, orgId);
-        }
-        if (categoryId != null) {
-            wrapper.eq(Asset::getCategoryId, categoryId);
-        }
-        applyDataScope(wrapper);
+        dataScope.applyAssetWrapper(wrapper, orgId, categoryId);
         wrapper.orderByDesc(Asset::getId);
         return assetMapper.selectPage(new Page<>(current, size), wrapper);
     }
@@ -63,6 +61,14 @@ public class AssetService {
         Asset asset = assetMapper.selectById(id);
         if (asset == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "资产不存在");
+        }
+        return asset;
+    }
+
+    public Asset requireScoped(Long id) {
+        Asset asset = require(id);
+        if (!dataScope.canAccessAsset(asset)) {
+            throw new BusinessException(ErrorCode.DATA_SCOPE_DENIED, "超出数据权限范围");
         }
         return asset;
     }
@@ -78,6 +84,9 @@ public class AssetService {
         if (asset.getStatus() == null || asset.getStatus().isBlank()) {
             asset.setStatus(STATUS_IN_STOCK);
         }
+        if (!dataScope.canAccessAsset(asset)) {
+            throw new BusinessException(ErrorCode.DATA_SCOPE_DENIED, "超出数据权限范围");
+        }
         asset.setId(null);
         assetMapper.insert(asset);
         return asset.getId();
@@ -85,7 +94,7 @@ public class AssetService {
 
     @Transactional(rollbackFor = Exception.class)
     public void borrow(Requests.AssetMoveRequest request) {
-        Asset asset = require(request.getAssetId());
+        Asset asset = requireScoped(request.getAssetId());
         String before = asset.getStatus();
         if (!STATUS_IN_STOCK.equals(before)) {
             throw new BusinessException(ErrorCode.CONFLICT, "仅「在库」资产可借用，当前状态：" + before);
@@ -105,7 +114,7 @@ public class AssetService {
 
     @Transactional(rollbackFor = Exception.class)
     public void returnAsset(Requests.ReturnRequest request) {
-        Asset asset = require(request.getAssetId());
+        Asset asset = requireScoped(request.getAssetId());
         if (!STATUS_BORROWED.equals(asset.getStatus())) {
             throw new BusinessException(ErrorCode.CONFLICT, "仅「已借出」资产可归还，当前状态：" + asset.getStatus());
         }
@@ -122,7 +131,7 @@ public class AssetService {
 
     @Transactional(rollbackFor = Exception.class)
     public void transfer(Requests.AssetMoveRequest request) {
-        Asset asset = require(request.getAssetId());
+        Asset asset = requireScoped(request.getAssetId());
         String before = asset.getStatus();
         boolean pending = crossOrg(asset.getOrgId(), request.getToOrg());
         AssetTransaction tx = newTx(asset.getId(), "转让", before, before, pending);
@@ -138,15 +147,18 @@ public class AssetService {
     }
 
     public List<AssetTransaction> pendingTransactions() {
-        return transactionMapper.selectList(new LambdaQueryWrapper<AssetTransaction>()
-                .eq(AssetTransaction::getApprovalStatus, "pending")
-                .orderByAsc(AssetTransaction::getApplyDate, AssetTransaction::getId));
+        LambdaQueryWrapper<AssetTransaction> wrapper = new LambdaQueryWrapper<AssetTransaction>()
+                .eq(AssetTransaction::getApprovalStatus, "pending");
+        dataScope.applyTransactionWrapper(wrapper);
+        wrapper.orderByAsc(AssetTransaction::getApplyDate, AssetTransaction::getId);
+        return transactionMapper.selectList(wrapper);
     }
 
     @Transactional(rollbackFor = Exception.class)
     public void reviewTransaction(Requests.ApprovalReviewRequest request) {
         AssetTransaction tx = transactionMapper.selectById(request.getId());
         if (tx == null) throw new BusinessException(ErrorCode.NOT_FOUND, "审批流水不存在");
+        requireScoped(tx.getAssetId());
         if (!"pending".equals(tx.getApprovalStatus())) {
             throw new BusinessException(ErrorCode.CONFLICT, "该流水已审批");
         }
@@ -168,7 +180,7 @@ public class AssetService {
 
     @Transactional(rollbackFor = Exception.class)
     public void finishRepair(Long assetId, String status, String transactionType, String remark, boolean keepKeeper) {
-        Asset asset = require(assetId);
+        Asset asset = requireScoped(assetId);
         String before = asset.getStatus();
         asset.setStatus(status);
         if (!keepKeeper) asset.setKeeper(null);
@@ -185,12 +197,12 @@ public class AssetService {
     }
 
     public void remove(Long id) {
-        require(id);
+        requireScoped(id);
         assetMapper.deleteById(id);
     }
 
     public java.util.List<Asset> allForExport() {
-        return assetMapper.selectList(new LambdaQueryWrapper<Asset>().orderByDesc(Asset::getId));
+        return dataScope.visibleAssets();
     }
 
     public String nextAssetNo(Long categoryId) {
@@ -251,17 +263,5 @@ public class AssetService {
     private static String operator() {
         LoginUser user = SecurityUtils.currentUser();
         return user == null ? "system" : (user.getName() == null ? user.getUsername() : user.getName());
-    }
-
-    private static void applyDataScope(LambdaQueryWrapper<Asset> wrapper) {
-        LoginUser user = SecurityUtils.currentUser();
-        if (user == null || SecurityUtils.isAdmin()) {
-            return;
-        }
-        if (user.getOrgIds().isEmpty() || user.getCategoryIds().isEmpty()) {
-            wrapper.eq(Asset::getId, -1L);
-            return;
-        }
-        wrapper.in(Asset::getOrgId, user.getOrgIds()).in(Asset::getCategoryId, user.getCategoryIds());
     }
 }

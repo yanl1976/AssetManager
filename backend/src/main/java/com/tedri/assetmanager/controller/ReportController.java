@@ -1,6 +1,7 @@
 package com.tedri.assetmanager.controller;
 
 import com.tedri.assetmanager.common.Result;
+import com.tedri.assetmanager.security.DataScopeService;
 import com.tedri.assetmanager.entity.Asset;
 import com.tedri.assetmanager.entity.AssetCategory;
 import com.tedri.assetmanager.entity.Organization;
@@ -10,6 +11,7 @@ import com.tedri.assetmanager.mapper.AssetMapper;
 import com.tedri.assetmanager.mapper.OrganizationMapper;
 import com.tedri.assetmanager.mapper.StockItemMapper;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -27,18 +29,25 @@ public class ReportController {
     private final AssetCategoryMapper categoryMapper;
     private final OrganizationMapper organizationMapper;
     private final StockItemMapper stockItemMapper;
+    private final DataScopeService dataScope;
 
     public ReportController(AssetMapper assetMapper, AssetCategoryMapper categoryMapper,
-                            OrganizationMapper organizationMapper, StockItemMapper stockItemMapper) {
+                            OrganizationMapper organizationMapper, StockItemMapper stockItemMapper,
+                            DataScopeService dataScope) {
         this.assetMapper = assetMapper;
         this.categoryMapper = categoryMapper;
         this.organizationMapper = organizationMapper;
         this.stockItemMapper = stockItemMapper;
+        this.dataScope = dataScope;
     }
 
     @GetMapping("/overview")
-    public Result<Map<String, Object>> overview() {
-        List<Asset> assets = assetMapper.selectList(null);
+    public Result<Map<String, Object>> overview(@RequestParam(required = false) Long orgId,
+                                                @RequestParam(required = false) Long categoryId) {
+        List<Asset> assets = dataScope.visibleAssets().stream()
+                .filter(a -> orgId == null || orgId.equals(a.getOrgId()))
+                .filter(a -> categoryId == null || categoryId.equals(a.getCategoryId()))
+                .toList();
         Map<String, Long> byStatus = assets.stream().collect(Collectors.groupingBy(
                 a -> a.getStatus() == null ? "待完善" : a.getStatus(), LinkedHashMap::new, Collectors.counting()));
         BigDecimal totalValue = assets.stream()
@@ -47,7 +56,7 @@ public class ReportController {
         BigDecimal netValue = assets.stream()
                 .map(a -> a.getNetValue() == null ? BigDecimal.ZERO : a.getNetValue())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        List<StockItem> items = stockItemMapper.selectList(null);
+        List<StockItem> items = dataScope.visibleStockItems();
         long warnings = items.stream().filter(i -> i.getQuantity() != null && i.getMinStock() != null
                 && i.getQuantity() <= i.getMinStock()).count();
         long stockQuantity = items.stream().mapToLong(i -> i.getQuantity() == null ? 0 : i.getQuantity()).sum();
@@ -66,11 +75,12 @@ public class ReportController {
     }
 
     @GetMapping("/by-category")
-    public Result<List<Map<String, Object>>> byCategory() {
+    public Result<List<Map<String, Object>>> byCategory(@RequestParam(required = false) Long orgId) {
         Map<Long, String> names = categoryMapper.selectList(null).stream()
                 .collect(Collectors.toMap(AssetCategory::getId, AssetCategory::getName, (a, b) -> a));
         Map<Long, Integer> counts = new LinkedHashMap<>();
-        for (Asset asset : assetMapper.selectList(null)) {
+        for (Asset asset : dataScope.visibleAssets()) {
+            if (orgId != null && !orgId.equals(asset.getOrgId())) continue;
             if (asset.getCategoryId() == null) continue;
             counts.merge(asset.getCategoryId(), 1, Integer::sum);
         }
@@ -88,10 +98,10 @@ public class ReportController {
 
     @GetMapping("/by-organization")
     public Result<List<Map<String, Object>>> byOrganization() {
-        Map<Long, String> names = organizationMapper.selectList(null).stream()
+        Map<Long, String> names = dataScope.visibleOrganizations().stream()
                 .collect(Collectors.toMap(Organization::getId, Organization::getName, (a, b) -> a));
         Map<Long, Integer> counts = new LinkedHashMap<>();
-        for (Asset asset : assetMapper.selectList(null)) {
+        for (Asset asset : dataScope.visibleAssets()) {
             if (asset.getOrgId() == null) continue;
             counts.merge(asset.getOrgId(), 1, Integer::sum);
         }

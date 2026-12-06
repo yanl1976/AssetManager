@@ -30,7 +30,10 @@ public class LoginUser implements UserDetails {
         if ("admin".equals(role)) {
             return List.of(new SimpleGrantedAuthority("ROLE_ADMIN"));
         }
-        List<GrantedAuthority> authorities = permissions.stream()
+        List<String> effective = permissions == null || permissions.isEmpty()
+                ? PermissionDefaults.forRole(role)
+                : permissions;
+        List<GrantedAuthority> authorities = effective.stream()
                 .map(p -> new SimpleGrantedAuthority("PERM_" + p))
                 .collect(Collectors.toList());
         authorities.add(new SimpleGrantedAuthority("ROLE_" + role.toUpperCase()));

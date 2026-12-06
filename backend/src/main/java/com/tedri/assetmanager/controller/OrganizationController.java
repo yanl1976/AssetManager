@@ -1,24 +1,42 @@
 package com.tedri.assetmanager.controller;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.tedri.assetmanager.common.BusinessException;
 import com.tedri.assetmanager.common.CrudController;
+import com.tedri.assetmanager.common.ErrorCode;
+import com.tedri.assetmanager.common.Result;
+import com.tedri.assetmanager.entity.Asset;
 import com.tedri.assetmanager.entity.Organization;
+import com.tedri.assetmanager.mapper.AssetMapper;
 import com.tedri.assetmanager.mapper.OrganizationMapper;
-import com.tedri.assetmanager.security.LoginUser;
-import com.tedri.assetmanager.security.SecurityUtils;
+import com.tedri.assetmanager.security.DataScopeService;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/organizations")
 public class OrganizationController extends CrudController<Organization> {
     private final OrganizationMapper mapper;
+    private final AssetMapper assetMapper;
+    private final DataScopeService dataScope;
 
-    public OrganizationController(OrganizationMapper mapper) {
+    public OrganizationController(OrganizationMapper mapper, AssetMapper assetMapper, DataScopeService dataScope) {
         this.mapper = mapper;
+        this.assetMapper = assetMapper;
+        this.dataScope = dataScope;
     }
 
     @Override
@@ -27,13 +45,104 @@ public class OrganizationController extends CrudController<Organization> {
     }
 
     @Override
+    public Result<List<Organization>> list() {
+        return Result.ok(dataScope.visibleOrganizations());
+    }
+
+    @Override
+    public Result<Organization> get(@PathVariable Long id) {
+        requireScope(id);
+        Organization entity = mapper.selectById(id);
+        if (entity == null) throw new BusinessException(ErrorCode.NOT_FOUND);
+        return Result.ok(entity);
+    }
+
+    @GetMapping("/tree")
+    public Result<List<Map<String, Object>>> tree() {
+        List<Organization> organizations = dataScope.visibleOrganizations();
+        Map<Long, Map<String, Object>> byId = new LinkedHashMap<>();
+        for (Organization org : organizations) {
+            Map<String, Object> node = new LinkedHashMap<>();
+            node.put("id", String.valueOf(org.getId()));
+            node.put("name", org.getName());
+            node.put("parentId", org.getParentId() == null ? null : String.valueOf(org.getParentId()));
+            node.put("level", org.getLevel());
+            node.put("code", org.getCode());
+            node.put("orgType", org.getOrgType());
+            node.put("status", org.getStatus());
+            node.put("children", new ArrayList<Map<String, Object>>());
+            byId.put(org.getId(), node);
+        }
+        List<Map<String, Object>> roots = new ArrayList<>();
+        for (Organization org : organizations) {
+            Map<String, Object> node = byId.get(org.getId());
+            Map<String, Object> parent = org.getParentId() == null ? null : byId.get(org.getParentId());
+            if (parent == null) roots.add(node);
+            else ((List<Map<String, Object>>) parent.get("children")).add(node);
+        }
+        return Result.ok(roots);
+    }
+
+    @GetMapping("/scope")
+    public Result<Map<String, Object>> scope() {
+        return Result.ok(dataScope.currentScope());
+    }
+
+    @Override
+    @PostMapping
+    public Result<Long> create(@RequestBody Organization entity) {
+        if (entity.getParentId() == null && !dataScope.isAdmin()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "仅管理员可创建顶级组织");
+        }
+        if (entity.getParentId() != null) requireScope(entity.getParentId());
+        entity.setLevel(resolveLevel(entity.getParentId()));
+        entity.setId(null);
+        mapper.insert(entity);
+        return Result.ok(entity.getId());
+    }
+
+    @Override
+    @PutMapping("/{id}")
+    public Result<Void> update(@PathVariable Long id, @RequestBody Organization entity) {
+        requireScope(id);
+        if (entity.getParentId() != null) {
+            if (entity.getParentId().equals(id)) throw new BusinessException(ErrorCode.BAD_REQUEST, "父组织不能是自己");
+            requireScope(entity.getParentId());
+        }
+        entity.setId(id);
+        entity.setLevel(resolveLevel(entity.getParentId()));
+        mapper.updateById(entity);
+        return Result.ok();
+    }
+
+    @Override
+    @DeleteMapping("/{id}")
+    public Result<Void> delete(@PathVariable Long id) {
+        requireScope(id);
+        Long children = mapper.selectCount(new LambdaQueryWrapper<Organization>().eq(Organization::getParentId, id));
+        if (children != null && children > 0) throw new BusinessException(ErrorCode.CONFLICT, "存在下级组织，不能删除");
+        Long assets = assetMapper.selectCount(new LambdaQueryWrapper<Asset>().eq(Asset::getOrgId, id));
+        if (assets != null && assets > 0) throw new BusinessException(ErrorCode.CONFLICT, "组织下存在资产，不能删除");
+        mapper.deleteById(id);
+        return Result.ok();
+    }
+
+    private void requireScope(Long id) {
+        Organization org = mapper.selectById(id);
+        if (org == null) throw new BusinessException(ErrorCode.NOT_FOUND, "组织不存在");
+        if (!dataScope.canAccessOrg(id)) throw new BusinessException(ErrorCode.DATA_SCOPE_DENIED, "超出数据权限范围");
+    }
+
+    private Integer resolveLevel(Long parentId) {
+        if (parentId == null) return 1;
+        Organization parent = mapper.selectById(parentId);
+        if (parent == null) throw new BusinessException(ErrorCode.NOT_FOUND, "父组织不存在");
+        return (parent.getLevel() == null ? 1 : parent.getLevel()) + 1;
+    }
+
+    @Override
     protected QueryWrapper<Organization> queryWrapper() {
         QueryWrapper<Organization> wrapper = new QueryWrapper<>();
-        LoginUser user = SecurityUtils.currentUser();
-        if (user != null && !SecurityUtils.isAdmin() && !user.getOrgIds().isEmpty()) {
-            wrapper.in("org_type", "GROUP", "COMPANY").or()
-                    .in("id", user.getOrgIds());
-        }
         wrapper.orderByAsc("level", "id");
         return wrapper;
     }

@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { genericApi } from '../api'
+import { genericApi, organizationApi } from '../api'
 
 const route = useRoute()
 const resources = {
@@ -16,7 +16,9 @@ const resources = {
   depreciation: { path: 'depreciation-records', title: '折旧记录', columns: [['assetId', '资产ID'], ['depreciationYear', '年'], ['depreciationMonth', '月'], ['depreciation', '本月折旧'], ['netValue', '净值']], fields: [['assetId', '资产ID', 'number'], ['depreciationYear', '年', 'number'], ['depreciationMonth', '月', 'number'], ['originalValue', '原值', 'number'], ['depreciation', '本月折旧', 'number'], ['accumulated', '累计折旧', 'number'], ['netValue', '净值', 'number']] },
 }
 const config = computed(() => resources[route.params.resource] || resources.organizations)
+const isOrg = computed(() => config.value.path === 'organizations')
 const rows = ref([])
+const orgTree = ref([])
 const loading = ref(false)
 const dialogVisible = ref(false)
 const editing = ref(false)
@@ -24,8 +26,10 @@ const form = ref({})
 
 async function load() {
   loading.value = true
-  try { rows.value = await genericApi.list(config.value.path) || [] }
-  catch { rows.value = [] } finally { loading.value = false }
+  try {
+    rows.value = await genericApi.list(config.value.path) || []
+    if (isOrg.value) orgTree.value = await organizationApi.tree()
+  } catch { rows.value = [] } finally { loading.value = false }
 }
 
 function openCreate() { editing.value = false; form.value = {}; dialogVisible.value = true }
@@ -33,8 +37,10 @@ function openEdit(row) { editing.value = true; form.value = { ...row }; dialogVi
 
 async function save() {
   try {
-    if (editing.value) await genericApi.update(config.value.path, form.value.id, form.value)
-    else await genericApi.create(config.value.path, form.value)
+    const payload = { ...form.value }
+    if (isOrg.value) delete payload.level
+    if (editing.value) await genericApi.update(config.value.path, payload.id, payload)
+    else await genericApi.create(config.value.path, payload)
     ElMessage.success('保存成功')
     dialogVisible.value = false
     load()
@@ -54,6 +60,10 @@ onMounted(load)
 
 <template>
   <div class="am-page">
+    <div v-if="isOrg" class="am-card">
+      <div class="am-card-title">组织树（当前权限范围）</div>
+      <el-tree :data="orgTree" :props="{ children: 'children', label: 'name' }" default-expand-all />
+    </div>
     <div class="am-card">
       <div class="am-toolbar"><span style="font-weight: 700">{{ config.title }}</span><div class="spacer"></div><el-button type="primary" @click="openCreate">新增</el-button><el-button @click="load">刷新</el-button></div>
       <div v-if="loading" class="am-card"><el-skeleton :rows="5" animated /></div>
@@ -68,7 +78,13 @@ onMounted(load)
     <el-dialog v-model="dialogVisible" :title="(editing ? '编辑' : '新增') + config.title" width="620px">
       <el-form :model="form" label-width="110px">
         <el-form-item v-for="[prop, label, type] in config.fields" :key="prop" :label="label">
-          <el-input v-if="type === 'text'" v-model="form[prop]" />
+          <template v-if="isOrg && prop === 'parentId'">
+            <el-select v-model="form[prop]" clearable filterable placeholder="顶级组织" style="width: 100%">
+              <el-option v-for="org in rows" :key="org.id" :label="org.name" :value="org.id" :disabled="org.id === form.id" />
+            </el-select>
+          </template>
+          <el-input v-else-if="isOrg && prop === 'level'" :model-value="form[prop] || 1" disabled />
+          <el-input v-else-if="type === 'text'" v-model="form[prop]" />
           <el-input-number v-else-if="type === 'number'" v-model="form[prop]" :min="0" />
           <el-date-picker v-else-if="type === 'date'" v-model="form[prop]" type="date" value-format="YYYY-MM-DD" />
           <el-input v-else v-model="form[prop]" type="textarea" :rows="2" />

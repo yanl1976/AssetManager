@@ -49,9 +49,14 @@ export const stockApi = {
   records: (params) => request.get('/stock/records', { params }),
 }
 
+export const organizationApi = {
+  tree: () => request.get('/organizations/tree'),
+  scope: () => request.get('/organizations/scope'),
+}
+
 export const reportApi = {
-  overview: () => request.get('/reports/overview'),
-  byCategory: () => request.get('/reports/by-category'),
+  overview: (params) => request.get('/reports/overview', { params }),
+  byCategory: (params) => request.get('/reports/by-category', { params }),
   byOrganization: () => request.get('/reports/by-organization'),
 }
 

@@ -32,8 +32,9 @@ public class StockController {
 
     @GetMapping("/items")
     public Result<List<StockItem>> items(@RequestParam(required = false) String keyword,
-                                         @RequestParam(required = false) Long categoryId) {
-        return Result.ok(stockService.items(keyword, categoryId));
+                                         @RequestParam(required = false) Long categoryId,
+                                         @RequestParam(required = false) Long orgId) {
+        return Result.ok(stockService.items(keyword, categoryId, orgId));
     }
 
     @GetMapping("/warnings")
@@ -43,35 +44,37 @@ public class StockController {
 
     @GetMapping("/items/{id}")
     public Result<StockItem> item(@PathVariable Long id) {
-        StockItem item = itemMapper.selectById(id);
-        return Result.ok(item);
+        return Result.ok(stockService.requireScopedItem(id));
     }
 
     @PostMapping("/items")
-    @PreAuthorize("hasAnyRole('ADMIN','STOCK_MANAGER')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('PERM_stock_in','PERM_stock_out')")
     public Result<Long> createItem(@RequestBody StockItem item) {
+        stockService.requireScopedItemForCreate(item);
         item.setId(null);
         itemMapper.insert(item);
         return Result.ok(item.getId());
     }
 
     @PutMapping("/items/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','STOCK_MANAGER')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('PERM_stock_in','PERM_stock_out')")
     public Result<Void> updateItem(@PathVariable Long id, @RequestBody StockItem item) {
+        stockService.requireScopedItem(id);
         item.setId(id);
         itemMapper.updateById(item);
         return Result.ok();
     }
 
     @DeleteMapping("/items/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','STOCK_MANAGER')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('PERM_stock_in','PERM_stock_out')")
     public Result<Void> deleteItem(@PathVariable Long id) {
+        stockService.requireScopedItem(id);
         itemMapper.deleteById(id);
         return Result.ok();
     }
 
     @PostMapping("/move")
-    @PreAuthorize("hasAnyRole('ADMIN','STOCK_MANAGER')")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('PERM_stock_in','PERM_stock_out')")
     public Result<Long> move(@RequestBody Requests.StockMoveRequest request) {
         return Result.ok(stockService.move(request));
     }

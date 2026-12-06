@@ -13,6 +13,7 @@ import com.tedri.assetmanager.mapper.AssetMapper;
 import com.tedri.assetmanager.mapper.AssetRepairMapper;
 import com.tedri.assetmanager.mapper.ScrapApplicationMapper;
 import com.tedri.assetmanager.mapper.ToolExchangeMapper;
+import com.tedri.assetmanager.security.DataScopeService;
 import com.tedri.assetmanager.security.SecurityUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class OperationService {
@@ -28,15 +30,17 @@ public class OperationService {
     private final ToolExchangeMapper exchangeMapper;
     private final AssetMapper assetMapper;
     private final AssetService assetService;
+    private final DataScopeService dataScope;
 
     public OperationService(AssetRepairMapper repairMapper, ScrapApplicationMapper scrapMapper,
                             ToolExchangeMapper exchangeMapper, AssetMapper assetMapper,
-                            AssetService assetService) {
+                            AssetService assetService, DataScopeService dataScope) {
         this.repairMapper = repairMapper;
         this.scrapMapper = scrapMapper;
         this.exchangeMapper = exchangeMapper;
         this.assetMapper = assetMapper;
         this.assetService = assetService;
+        this.dataScope = dataScope;
     }
 
     public List<Requests.ApprovalItem> pendingApprovals() {
@@ -110,12 +114,13 @@ public class OperationService {
     public List<AssetRepair> repairs(Long assetId) {
         LambdaQueryWrapper<AssetRepair> wrapper = new LambdaQueryWrapper<>();
         if (assetId != null) wrapper.eq(AssetRepair::getAssetId, assetId);
+        applyAssetScope(wrapper, AssetRepair::getAssetId, AssetRepair::getId);
         wrapper.orderByDesc(AssetRepair::getRepairDate, AssetRepair::getId);
         return repairMapper.selectList(wrapper);
     }
 
     public Long saveRepair(AssetRepair repair) {
-        assetService.require(repair.getAssetId());
+        assetService.requireScoped(repair.getAssetId());
         if (repair.getId() == null) {
             repairMapper.insert(repair);
         } else {
@@ -126,7 +131,7 @@ public class OperationService {
 
     @Transactional(rollbackFor = Exception.class)
     public Long startRepair(Requests.RepairStartRequest request) {
-        Asset asset = assetService.require(request.getAssetId());
+        Asset asset = assetService.requireScoped(request.getAssetId());
         if (List.of(AssetService.STATUS_REPAIRING, AssetService.STATUS_SCRAPPED,
                 AssetService.STATUS_ABANDONED, AssetService.STATUS_DISPOSED).contains(asset.getStatus())) {
             throw new BusinessException(ErrorCode.CONFLICT, "当前资产状态不可送修：" + asset.getStatus());
@@ -168,7 +173,7 @@ public class OperationService {
         }
         repairMapper.updateById(repair);
         if ("failed".equals(result)) return;
-        Asset asset = assetService.require(repair.getAssetId());
+        Asset asset = assetService.requireScoped(repair.getAssetId());
         boolean toUse = "return".equalsIgnoreCase(request.getAfterRepair())
                 && asset.getKeeper() != null && !asset.getKeeper().isBlank();
         assetService.finishRepair(repair.getAssetId(),
@@ -183,6 +188,7 @@ public class OperationService {
     public List<ScrapApplication> scrapApplications(String status) {
         LambdaQueryWrapper<ScrapApplication> wrapper = new LambdaQueryWrapper<>();
         if (status != null && !status.isBlank()) wrapper.eq(ScrapApplication::getStatus, status);
+        applyAssetScope(wrapper, ScrapApplication::getAssetId, ScrapApplication::getId);
         wrapper.orderByDesc(ScrapApplication::getId);
         return scrapMapper.selectList(wrapper);
     }
@@ -195,6 +201,7 @@ public class OperationService {
             wrapper.in(Asset::getStatus, List.of(AssetService.STATUS_SCRAPPED,
                     AssetService.STATUS_ABANDONED, AssetService.STATUS_DISPOSED));
         }
+        dataScope.applyAssetWrapper(wrapper, null, null);
         wrapper.orderByDesc(Asset::getId);
         return assetMapper.selectList(wrapper);
     }
@@ -217,7 +224,7 @@ public class OperationService {
 
     @Transactional(rollbackFor = Exception.class)
     public Long applyScrap(Requests.ScrapRequest request) {
-        assetService.require(request.getAssetId());
+        assetService.requireScoped(request.getAssetId());
         ScrapApplication application = new ScrapApplication();
         application.setAssetId(request.getAssetId());
         application.setApplicant(request.getApplicant() == null ? operator() : request.getApplicant());
@@ -253,14 +260,15 @@ public class OperationService {
     public List<ToolExchange> exchanges(String status) {
         LambdaQueryWrapper<ToolExchange> wrapper = new LambdaQueryWrapper<>();
         if (status != null && !status.isBlank()) wrapper.eq(ToolExchange::getStatus, status);
+        applyAssetScope(wrapper, ToolExchange::getOldAssetId, ToolExchange::getId);
         wrapper.orderByDesc(ToolExchange::getId);
         return exchangeMapper.selectList(wrapper);
     }
 
     @Transactional(rollbackFor = Exception.class)
     public Long applyExchange(Requests.ExchangeRequest request) {
-        if (request.getOldAssetId() != null) assetService.require(request.getOldAssetId());
-        if (request.getNewAssetId() != null) assetService.require(request.getNewAssetId());
+        if (request.getOldAssetId() != null) assetService.requireScoped(request.getOldAssetId());
+        if (request.getNewAssetId() != null) assetService.requireScoped(request.getNewAssetId());
         ToolExchange exchange = new ToolExchange();
         exchange.setOldAssetId(request.getOldAssetId());
         exchange.setNewAssetId(request.getNewAssetId());
@@ -288,6 +296,18 @@ public class OperationService {
         if (Boolean.TRUE.equals(request.getApproved()) && exchange.getOldAssetId() != null) {
             assetService.setStatus(exchange.getOldAssetId(), AssetService.STATUS_DISPOSED,
                     "以旧换新", exchange.getReason());
+        }
+    }
+
+    private <T> void applyAssetScope(LambdaQueryWrapper<T> wrapper,
+                                     com.baomidou.mybatisplus.core.toolkit.support.SFunction<T, ?> assetColumn,
+                                     com.baomidou.mybatisplus.core.toolkit.support.SFunction<T, ?> denyColumn) {
+        Set<Long> assetIds = dataScope.visibleAssetIds();
+        if (assetIds == null) return;
+        if (assetIds.isEmpty()) {
+            wrapper.eq(denyColumn, -1L);
+        } else {
+            wrapper.in(assetColumn, assetIds);
         }
     }
 

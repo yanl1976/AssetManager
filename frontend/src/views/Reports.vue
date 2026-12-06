@@ -1,7 +1,9 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { reportApi } from '../api'
+import OrgFilter from '../components/OrgFilter.vue'
 
+const orgId = ref(null)
 const overview = ref(null)
 const categories = ref([])
 const organizations = ref([])
@@ -12,7 +14,11 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [o, c, g] = await Promise.all([reportApi.overview(), reportApi.byCategory(), reportApi.byOrganization()])
+    const [o, c, g] = await Promise.all([
+      reportApi.overview({ orgId: orgId.value || undefined }),
+      reportApi.byCategory({ orgId: orgId.value || undefined }),
+      reportApi.byOrganization(),
+    ])
     overview.value = o
     categories.value = c || []
     organizations.value = g || []
@@ -34,7 +40,7 @@ onMounted(load)
     <div v-else-if="error" class="am-card am-error">加载失败：{{ error }} <el-button link type="primary" @click="load">重试</el-button></div>
     <template v-else-if="overview">
       <div class="am-card">
-        <div class="am-card-title">资产统计口径</div>
+        <div class="am-toolbar"><div class="am-card-title">资产统计口径</div><div class="spacer"></div><OrgFilter v-model="orgId" width="180px" @change="load" /></div>
         <el-descriptions :column="3" border>
           <el-descriptions-item label="资产总数">{{ overview.assetCount }}</el-descriptions-item>
           <el-descriptions-item label="原值合计">{{ money(overview.totalOriginalValue) }}</el-descriptions-item>

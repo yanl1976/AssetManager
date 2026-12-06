@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { authApi, systemApi } from '../api'
+import { authApi, organizationApi, systemApi } from '../api'
 import { useUserStore } from '../store/user'
 
 const route = useRoute()
@@ -48,8 +48,11 @@ const pageTitle = computed(() => route.meta.title || '资产管理系统')
 
 onMounted(async () => {
   try {
-    const [info, ver] = await Promise.all([systemApi.info(), systemApi.version()])
+    const [info, ver, scope] = await Promise.all([
+      systemApi.info(), systemApi.version(), organizationApi.scope(),
+    ])
     userStore.setSystemName(info.systemName)
+    userStore.setScope(scope)
     version.value = ver.version
   } catch {
     // 接口异常已在请求层提示，不阻断页面
@@ -103,6 +106,7 @@ async function doLogout() {
         </div>
         <div class="top-right">
           <span class="version">v{{ version }}</span>
+          <span class="version">数据域：{{ userStore.scope.admin ? '全域' : `${(userStore.scope.orgIds || []).length} 个组织` }}</span>
           <el-dropdown trigger="click">
             <span class="user-chip"><span class="avatar">{{ (userStore.profile.name || '用').slice(0, 1) }}</span>{{ userStore.profile.name || '用户' }}</span>
             <template #dropdown>

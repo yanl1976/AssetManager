@@ -2,9 +2,11 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { genericApi, stockApi } from '../api'
+import OrgFilter from '../components/OrgFilter.vue'
 
 const tab = ref('items')
 const keyword = ref('')
+const orgId = ref(null)
 const items = ref([])
 const warnings = ref([])
 const records = ref([])
@@ -19,7 +21,11 @@ const moveForm = ref({})
 async function load() {
   loading.value = true
   try {
-    const [i, w, r] = await Promise.all([stockApi.items({ keyword: keyword.value }), stockApi.warnings(), stockApi.records({})])
+    const [i, w, r] = await Promise.all([
+      stockApi.items({ keyword: keyword.value, orgId: orgId.value || undefined }),
+      stockApi.warnings(),
+      stockApi.records({}),
+    ])
     items.value = i || []
     warnings.value = w || []
     records.value = r || []
@@ -73,6 +79,7 @@ onMounted(() => { load(); loadCategories() })
         <el-tab-pane label="物资台账" name="items">
           <div class="am-toolbar">
             <el-input v-model="keyword" placeholder="编号 / 名称" clearable style="width: 220px" @keyup.enter="load" />
+            <OrgFilter v-model="orgId" width="180px" @change="load" />
             <el-button @click="load">查询</el-button>
             <div class="spacer"></div>
             <el-button type="primary" @click="openCreate">新增物资</el-button>

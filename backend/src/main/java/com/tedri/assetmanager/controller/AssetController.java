@@ -57,26 +57,26 @@ public class AssetController {
 
     @GetMapping("/{id}")
     public Result<Asset> get(@PathVariable Long id) {
-        return Result.ok(assetService.require(id));
+        return Result.ok(assetService.requireScoped(id));
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN','DEVICE_MANAGER')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_asset_add')")
     public Result<Long> create(@RequestBody Asset asset) {
         return Result.ok(assetService.create(asset));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','DEVICE_MANAGER')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_asset_edit')")
     public Result<Void> update(@PathVariable Long id, @RequestBody Asset asset) {
-        assetService.require(id);
+        assetService.requireScoped(id);
         asset.setId(id);
         assetService.save(asset);
         return Result.ok();
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN','DEVICE_MANAGER')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_asset_edit')")
     public Result<Void> delete(@PathVariable Long id) {
         assetService.remove(id);
         return Result.ok();
@@ -88,6 +88,7 @@ public class AssetController {
     }
 
     @GetMapping("/export")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_assets_export')")
     public void export(HttpServletResponse response) throws IOException {
         List<Asset> assets = assetService.allForExport();
         StringBuilder builder = new StringBuilder();
@@ -116,7 +117,7 @@ public class AssetController {
     }
 
     @PostMapping("/import")
-    @PreAuthorize("hasAnyRole('ADMIN','DEVICE_MANAGER')")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_assets_import')")
     public Result<Map<String, Object>> importCsv(@RequestParam("file") MultipartFile file) throws IOException {
         if (file.isEmpty()) throw new BusinessException(ErrorCode.BAD_REQUEST, "文件为空");
         Map<String, Integer> indexes = new HashMap<>();

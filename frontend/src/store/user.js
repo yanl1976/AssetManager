@@ -6,6 +6,7 @@ export const useUserStore = defineStore('user', {
     token: localStorage.getItem('am_token') || '',
     profile: JSON.parse(localStorage.getItem('am_user') || '{}'),
     systemName: localStorage.getItem('am_system_name') || '企业资产管理系统',
+    scope: {},
   }),
   actions: {
     setLogin(payload) {
@@ -21,6 +22,9 @@ export const useUserStore = defineStore('user', {
     setSystemName(name) {
       this.systemName = name || this.systemName
       localStorage.setItem('am_system_name', this.systemName)
+    },
+    setScope(scope) {
+      this.scope = scope || {}
     },
     async refresh() {
       if (!this.token) return null

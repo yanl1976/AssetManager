@@ -2,8 +2,10 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { assetApi, genericApi, operationApi } from '../api'
+import OrgFilter from '../components/OrgFilter.vue'
 
 const transactions = ref([])
+const orgId = ref(null)
 const loading = ref(false)
 const assets = ref([])
 const organizations = ref([])
@@ -15,7 +17,7 @@ const titles = { borrow: '借用登记', return: '归还登记', transfer: '转�
 async function load() {
   loading.value = true
   try {
-    transactions.value = await operationApi.transactions({})
+    transactions.value = await operationApi.transactions({ orgId: orgId.value || undefined })
   } catch {
     transactions.value = []
   } finally {
@@ -60,6 +62,7 @@ onMounted(() => { load(); loadOptions() })
         <el-button type="primary" @click="open('borrow')">借用登记</el-button>
         <el-button @click="open('return')">归还登记</el-button>
         <el-button @click="open('transfer')">转让登记</el-button>
+        <OrgFilter v-model="orgId" width="180px" @change="load" />
         <div class="spacer"></div>
         <el-button @click="load">刷新</el-button>
       </div>
