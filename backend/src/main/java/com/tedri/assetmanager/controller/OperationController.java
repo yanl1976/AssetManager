@@ -3,6 +3,7 @@ package com.tedri.assetmanager.controller;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.tedri.assetmanager.common.Result;
 import com.tedri.assetmanager.dto.Requests;
+import com.tedri.assetmanager.entity.Asset;
 import com.tedri.assetmanager.entity.AssetRepair;
 import com.tedri.assetmanager.entity.AssetTransaction;
 import com.tedri.assetmanager.entity.ScrapApplication;
@@ -60,6 +61,18 @@ public class OperationController {
         return Result.ok();
     }
 
+    @GetMapping("/approvals")
+    public Result<List<Requests.ApprovalItem>> approvals() {
+        return Result.ok(operationService.pendingApprovals());
+    }
+
+    @PostMapping("/approvals/review")
+    @PreAuthorize("hasAnyRole('ADMIN','DEVICE_MANAGER')")
+    public Result<Void> reviewApproval(@RequestBody Requests.ApprovalReviewRequest request) {
+        operationService.reviewApproval(request);
+        return Result.ok();
+    }
+
     @GetMapping("/transactions")
     public Result<List<AssetTransaction>> transactions(
             @RequestParam(required = false) Long assetId,
@@ -84,6 +97,19 @@ public class OperationController {
         return Result.ok(operationService.saveRepair(repair));
     }
 
+    @PostMapping("/repairs/start")
+    @PreAuthorize("hasAnyRole('ADMIN','DEVICE_MANAGER')")
+    public Result<Long> startRepair(@RequestBody Requests.RepairStartRequest request) {
+        return Result.ok(operationService.startRepair(request));
+    }
+
+    @PostMapping("/repairs/finish")
+    @PreAuthorize("hasAnyRole('ADMIN','DEVICE_MANAGER')")
+    public Result<Void> finishRepair(@RequestBody Requests.RepairFinishRequest request) {
+        operationService.finishRepair(request);
+        return Result.ok();
+    }
+
     @DeleteMapping("/repairs/{id}")
     @PreAuthorize("hasAnyRole('ADMIN','DEVICE_MANAGER')")
     public Result<Void> deleteRepair(@PathVariable Long id) {
@@ -106,6 +132,18 @@ public class OperationController {
     @PreAuthorize("hasAnyRole('ADMIN','DEVICE_MANAGER')")
     public Result<Void> reviewScrap(@RequestBody Requests.ScrapReviewRequest request) {
         operationService.reviewScrap(request);
+        return Result.ok();
+    }
+
+    @GetMapping("/scrap/warehouse")
+    public Result<List<Asset>> scrapWarehouse(@RequestParam(required = false) String status) {
+        return Result.ok(operationService.scrapWarehouse(status));
+    }
+
+    @PostMapping("/scrap/dispose")
+    @PreAuthorize("hasAnyRole('ADMIN','DEVICE_MANAGER')")
+    public Result<Void> disposeScrap(@RequestBody Requests.DisposeRequest request) {
+        operationService.disposeScrap(request);
         return Result.ok();
     }
 

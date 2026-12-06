@@ -91,6 +91,68 @@ public final class Requests {
     }
 
     @Data
+    public static class ApprovalItem {
+        private String type;
+        private Long id;
+        private String title;
+        private String applicant;
+        private LocalDate applyDate;
+        private String summary;
+        private Long assetId;
+    }
+
+    @Data
+    public static class ApprovalReviewRequest {
+        @NotBlank(message = "审批类型不能为空")
+        private String type;
+        @NotNull(message = "审批记录ID不能为空")
+        private Long id;
+        @NotNull(message = "审批结果不能为空")
+        private Boolean approved;
+        private String reviewer;
+        private LocalDate reviewDate;
+        private String reviewRemark;
+        private String disposalMethod;
+        private LocalDate disposalDate;
+        private String disposalRemark;
+    }
+
+    @Data
+    public static class RepairStartRequest {
+        @NotNull(message = "资产ID不能为空")
+        private Long assetId;
+        private String repairType;
+        private LocalDate repairDate;
+        private String repairDesc;
+        private String handler;
+        private String repairMethod;
+        private String repairVendor;
+        private String attachments;
+    }
+
+    @Data
+    public static class RepairFinishRequest {
+        @NotNull(message = "维修记录ID不能为空")
+        private Long id;
+        @NotBlank(message = "维修结果不能为空")
+        private String repairResult;
+        private BigDecimal repairCost;
+        private String afterRepair;
+        private String repairResultDesc;
+        private LocalDate repairCompleteDate;
+        private String attachments;
+    }
+
+    @Data
+    public static class DisposeRequest {
+        @NotNull(message = "报废申请ID不能为空")
+        private Long applicationId;
+        private String disposalMethod;
+        private LocalDate disposalDate;
+        private String disposalRemark;
+    }
+
+    @Data
     public static class StockMoveRequest {
         @NotNull(message = "物资ID不能为空")
         private Long itemId;

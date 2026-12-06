@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 public class LoginUser implements UserDetails {
     private Long userId;
     private Long legacyId;
+    private Long orgId;
     private String username;
     private String password;
     private String name;

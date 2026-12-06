@@ -10,7 +10,8 @@ const routes = [
     children: [
       { path: 'dashboard', name: 'Dashboard', component: () => import('../views/Dashboard.vue'), meta: { title: '驾驶舱' } },
       { path: 'assets', name: 'Assets', component: () => import('../views/AssetList.vue'), meta: { title: '资产台账' } },
-      { path: 'operations', name: 'Operations', component: () => import('../views/Operations.vue'), meta: { title: '领用归还与审批' } },
+      { path: 'operations', name: 'Operations', component: () => import('../views/Operations.vue'), meta: { title: '领用归还' } },
+      { path: 'approvals', name: 'Approvals', component: () => import('../views/Approvals.vue'), meta: { title: '审批中心' } },
       { path: 'repairs', name: 'Repairs', component: () => import('../views/Repairs.vue'), meta: { title: '维修管理' } },
       { path: 'scrap', name: 'Scrap', component: () => import('../views/Scrap.vue'), meta: { title: '报废处置' } },
       { path: 'exchange', name: 'Exchange', component: () => import('../views/Exchange.vue'), meta: { title: '以旧换新' } },

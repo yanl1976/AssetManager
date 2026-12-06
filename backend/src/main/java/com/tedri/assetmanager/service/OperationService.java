@@ -4,9 +4,12 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.tedri.assetmanager.common.BusinessException;
 import com.tedri.assetmanager.common.ErrorCode;
 import com.tedri.assetmanager.dto.Requests;
+import com.tedri.assetmanager.entity.Asset;
 import com.tedri.assetmanager.entity.AssetRepair;
+import com.tedri.assetmanager.entity.AssetTransaction;
 import com.tedri.assetmanager.entity.ScrapApplication;
 import com.tedri.assetmanager.entity.ToolExchange;
+import com.tedri.assetmanager.mapper.AssetMapper;
 import com.tedri.assetmanager.mapper.AssetRepairMapper;
 import com.tedri.assetmanager.mapper.ScrapApplicationMapper;
 import com.tedri.assetmanager.mapper.ToolExchangeMapper;
@@ -15,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -22,14 +26,85 @@ public class OperationService {
     private final AssetRepairMapper repairMapper;
     private final ScrapApplicationMapper scrapMapper;
     private final ToolExchangeMapper exchangeMapper;
+    private final AssetMapper assetMapper;
     private final AssetService assetService;
 
     public OperationService(AssetRepairMapper repairMapper, ScrapApplicationMapper scrapMapper,
-                            ToolExchangeMapper exchangeMapper, AssetService assetService) {
+                            ToolExchangeMapper exchangeMapper, AssetMapper assetMapper,
+                            AssetService assetService) {
         this.repairMapper = repairMapper;
         this.scrapMapper = scrapMapper;
         this.exchangeMapper = exchangeMapper;
+        this.assetMapper = assetMapper;
         this.assetService = assetService;
+    }
+
+    public List<Requests.ApprovalItem> pendingApprovals() {
+        List<Requests.ApprovalItem> items = new ArrayList<>();
+        for (AssetTransaction tx : assetService.pendingTransactions()) {
+            Requests.ApprovalItem item = new Requests.ApprovalItem();
+            item.setType("transaction");
+            item.setId(tx.getId());
+            item.setTitle(tx.getTransactionType());
+            item.setApplicant(tx.getHandler());
+            item.setApplyDate(tx.getApplyDate());
+            item.setAssetId(tx.getAssetId());
+            item.setSummary(tx.getFromStatus() + " → " + tx.getToStatus()
+                    + (tx.getToUser() == null ? "" : " / " + tx.getToUser())
+                    + (tx.getRemark() == null ? "" : " / " + tx.getRemark()));
+            items.add(item);
+        }
+        for (ScrapApplication application : scrapApplications("pending")) {
+            Requests.ApprovalItem item = new Requests.ApprovalItem();
+            item.setType("scrap");
+            item.setId(application.getId());
+            item.setTitle("报废申请");
+            item.setApplicant(application.getApplicant());
+            item.setApplyDate(application.getApplyDate());
+            item.setAssetId(application.getAssetId());
+            item.setSummary(application.getScrapReason());
+            items.add(item);
+        }
+        for (ToolExchange exchange : exchanges("pending")) {
+            Requests.ApprovalItem item = new Requests.ApprovalItem();
+            item.setType("exchange");
+            item.setId(exchange.getId());
+            item.setTitle("以旧换新");
+            item.setApplicant(exchange.getApplicant());
+            item.setApplyDate(exchange.getApplyDate());
+            item.setAssetId(exchange.getOldAssetId());
+            item.setSummary(exchange.getReason());
+            items.add(item);
+        }
+        return items;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void reviewApproval(Requests.ApprovalReviewRequest request) {
+        if ("transaction".equals(request.getType())) {
+            assetService.reviewTransaction(request);
+        } else if ("scrap".equals(request.getType())) {
+            Requests.ScrapReviewRequest review = new Requests.ScrapReviewRequest();
+            review.setId(request.getId());
+            review.setApproved(request.getApproved());
+            review.setReviewer(request.getReviewer());
+            review.setReviewDate(request.getReviewDate());
+            review.setReviewRemark(request.getReviewRemark());
+            review.setDisposalMethod(request.getDisposalMethod());
+            review.setDisposalDate(request.getDisposalDate());
+            review.setDisposalRemark(request.getDisposalRemark());
+            reviewScrap(review);
+        } else if ("exchange".equals(request.getType())) {
+            Requests.ExchangeReviewRequest review = new Requests.ExchangeReviewRequest();
+            review.setId(request.getId());
+            review.setApproved(request.getApproved());
+            review.setReviewer(request.getReviewer());
+            review.setReviewDate(request.getReviewDate());
+            review.setReviewRemark(request.getReviewRemark());
+            reviewExchange(review);
+        } else {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "不支持的审批类型：" + request.getType());
+        }
     }
 
     public List<AssetRepair> repairs(Long assetId) {
@@ -49,6 +124,58 @@ public class OperationService {
         return repair.getId();
     }
 
+    @Transactional(rollbackFor = Exception.class)
+    public Long startRepair(Requests.RepairStartRequest request) {
+        Asset asset = assetService.require(request.getAssetId());
+        if (List.of(AssetService.STATUS_REPAIRING, AssetService.STATUS_SCRAPPED,
+                AssetService.STATUS_ABANDONED, AssetService.STATUS_DISPOSED).contains(asset.getStatus())) {
+            throw new BusinessException(ErrorCode.CONFLICT, "当前资产状态不可送修：" + asset.getStatus());
+        }
+        assetService.setStatus(request.getAssetId(), AssetService.STATUS_REPAIRING,
+                "送修", request.getRepairDesc());
+        AssetRepair repair = new AssetRepair();
+        repair.setAssetId(request.getAssetId());
+        repair.setRepairType(request.getRepairType());
+        repair.setRepairDate(request.getRepairDate() == null ? LocalDate.now() : request.getRepairDate());
+        repair.setRepairDesc(request.getRepairDesc());
+        repair.setHandler(request.getHandler() == null ? operator() : request.getHandler());
+        repair.setRepairMethod(request.getRepairMethod());
+        repair.setRepairVendor(request.getRepairVendor());
+        repair.setAttachments(request.getAttachments());
+        repair.setRepairResult("pending");
+        repairMapper.insert(repair);
+        return repair.getId();
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void finishRepair(Requests.RepairFinishRequest request) {
+        AssetRepair repair = repairMapper.selectById(request.getId());
+        if (repair == null) throw new BusinessException(ErrorCode.NOT_FOUND, "维修记录不存在");
+        if (!"pending".equals(repair.getRepairResult())) {
+            throw new BusinessException(ErrorCode.CONFLICT, "该维修记录已处理");
+        }
+        String result = request.getRepairResult();
+        if (!"completed".equals(result) && !"failed".equals(result)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "维修结果必须为 completed 或 failed");
+        }
+        repair.setRepairResult(result);
+        repair.setRepairCost(request.getRepairCost());
+        repair.setAfterRepair(request.getAfterRepair());
+        repair.setRepairResultDesc(request.getRepairResultDesc());
+        repair.setRepairCompleteDate(request.getRepairCompleteDate() == null ? LocalDate.now() : request.getRepairCompleteDate());
+        if (request.getAttachments() != null && !request.getAttachments().isBlank()) {
+            repair.setAttachments(request.getAttachments());
+        }
+        repairMapper.updateById(repair);
+        if ("failed".equals(result)) return;
+        Asset asset = assetService.require(repair.getAssetId());
+        boolean toUse = "return".equalsIgnoreCase(request.getAfterRepair())
+                && asset.getKeeper() != null && !asset.getKeeper().isBlank();
+        assetService.finishRepair(repair.getAssetId(),
+                toUse ? AssetService.STATUS_IN_USE : AssetService.STATUS_IN_STOCK,
+                toUse ? "维修领用" : "维修入库", request.getRepairResultDesc(), toUse);
+    }
+
     public void deleteRepair(Long id) {
         repairMapper.deleteById(id);
     }
@@ -58,6 +185,34 @@ public class OperationService {
         if (status != null && !status.isBlank()) wrapper.eq(ScrapApplication::getStatus, status);
         wrapper.orderByDesc(ScrapApplication::getId);
         return scrapMapper.selectList(wrapper);
+    }
+
+    public List<Asset> scrapWarehouse(String status) {
+        LambdaQueryWrapper<Asset> wrapper = new LambdaQueryWrapper<>();
+        if (status != null && !status.isBlank()) {
+            wrapper.eq(Asset::getStatus, status);
+        } else {
+            wrapper.in(Asset::getStatus, List.of(AssetService.STATUS_SCRAPPED,
+                    AssetService.STATUS_ABANDONED, AssetService.STATUS_DISPOSED));
+        }
+        wrapper.orderByDesc(Asset::getId);
+        return assetMapper.selectList(wrapper);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void disposeScrap(Requests.DisposeRequest request) {
+        ScrapApplication application = scrapMapper.selectById(request.getApplicationId());
+        if (application == null) throw new BusinessException(ErrorCode.NOT_FOUND, "报废申请不存在");
+        if (!"approved".equals(application.getStatus())) {
+            throw new BusinessException(ErrorCode.CONFLICT, "仅已批准报废申请可处置");
+        }
+        application.setStatus("disposed");
+        application.setDisposalMethod(request.getDisposalMethod());
+        application.setDisposalDate(request.getDisposalDate() == null ? LocalDate.now() : request.getDisposalDate());
+        application.setDisposalRemark(request.getDisposalRemark());
+        scrapMapper.updateById(application);
+        assetService.setStatus(application.getAssetId(), AssetService.STATUS_DISPOSED,
+                "处置", request.getDisposalRemark());
     }
 
     @Transactional(rollbackFor = Exception.class)

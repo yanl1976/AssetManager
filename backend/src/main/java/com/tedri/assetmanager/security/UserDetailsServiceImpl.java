@@ -32,6 +32,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         LoginUser loginUser = new LoginUser();
         loginUser.setUserId(user.getId());
         loginUser.setLegacyId(user.getLegacyId());
+        loginUser.setOrgId(user.getOrgId());
         loginUser.setUsername(user.getUsername());
         loginUser.setPassword(user.getPassword());
         loginUser.setName(user.getName());

@@ -20,6 +20,7 @@ const groups = [
     items: [
       { path: '/assets', label: '资产台账' },
       { path: '/operations', label: '领用归还' },
+      { path: '/approvals', label: '审批中心' },
       { path: '/repairs', label: '维修管理' },
       { path: '/scrap', label: '报废处置' },
       { path: '/exchange', label: '以旧换新' },
