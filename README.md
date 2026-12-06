@@ -1,0 +1,67 @@
+# AssetManager 企业资产管理系统（重构版）
+
+旧系统 `../asset_manager` 的现代化重构版本。保留其全部业务能力与真实数据，改用 Spring Boot 3 + Vue 3 + MySQL 8 技术栈，私有化 Docker Compose 部署。
+
+## 技术栈
+
+| 层 | 选型 |
+|---|---|
+| 后端 | Java 17 / Spring Boot 3 / MyBatis-Plus / Spring Security + JWT |
+| 数据库 | MySQL 8.0（全量迁移旧 SQLite 20 张业务表，保留 legacy_id 映射） |
+| 前端 | Vue 3 / Vite / Element Plus / Pinia / Vue Router |
+| 部署 | Docker Compose（mysql + backend + nginx），配置由 `.env` 注入 |
+| 版本 | 根目录 `VERSION` 为唯一版本来源 |
+
+## 全局规范
+
+本项目开发遵守全局规范：`../dev-standards/开发准则.md`。项目特有约定见 `docs/项目约定.md`，由 `../dev-standards/项目约定模板.md` 初始化。全局准则版本：`1.2.0`。
+
+## 目录结构
+
+```text
+AssetManager/
+  backend/                 Spring Boot 工程
+    src/main/java/...      -controller / service / mapper / entity / security / common
+    src/main/resources/    -application.yml、db/schema.sql
+  frontend/                Vue 3 工程
+  scripts/                 旧库迁移脚本（归档资产，非临时脚本）
+  docs/                    项目约定、现状分析、探查记录、迁移方案、实施计划、部署排障
+  docker-compose.yml       mysql + backend + nginx
+  .env.example             配置模板（不含真实密钥）
+  VERSION                  版本号唯一来源
+```
+
+## 快速开始
+
+```bash
+# 1. 复制配置模板并填写本机密码/JWT 密钥
+cp .env.example .env
+
+# 2. 启动 MySQL，执行 schema.sql 建表
+docker compose up -d mysql
+docker compose exec -T mysql mysql -uroot -p"$MYSQL_ROOT_PASSWORD" asset_manager < backend/src/main/resources/db/schema.sql
+
+# 3. 迁移旧数据（只读旧 SQLite，幂等 upsert）
+python scripts/migrate_legacy.py --dry-run
+python scripts/migrate_legacy.py
+
+# 4. 启动后端与前端
+mvn -f backend/pom.xml spring-boot:run
+npm --prefix frontend install && npm --prefix frontend run dev
+```
+
+完整部署与回滚步骤见 `DEPLOY.md`，排障见 `DEBUG.md`。
+
+## 文档索引
+
+- `docs/项目约定.md`：项目特有规则（数据库、接口、权限、前端、提交规范）
+- `docs/现状分析报告.md`：旧系统静态事实与能力清单
+- `docs/探查记录.md`：证据与查询过程（EXP 编号，只增不删）
+- `docs/数据迁移方案.md`：表映射、关联键、校验 SQL、回滚方式
+- `docs/实施计划.md`：阶段划分与验收标准
+- `docs/UI设计方案.md`：定制企业风格预览与确认记录
+- `DEPLOY.md` / `DEBUG.md`：部署与排障
+
+## 当前状态
+
+实施中。以 `docs/实施计划.md` 为准；未完成项不得视为已交付。
