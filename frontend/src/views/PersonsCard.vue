@@ -102,7 +102,7 @@ const assetRows = computed(() => assets.value.map((row, index) => ({
 })))
 
 function statusClass(status) {
-  if (['在用', '已借出', '维修中'].includes(status)) return 'badge-success'
+  if (['已借出', '维修中'].includes(status)) return 'badge-success'
   if (status === '在库') return 'badge-info'
   if (['已报废', '已处置'].includes(status)) return 'badge-danger'
   return 'badge-secondary'

@@ -10,7 +10,6 @@ const page = ref(1)
 const perPage = ref(20)
 const scrapRows = ref([])
 const disposedRows = ref([])
-const abandonedRows = ref([])
 const applications = ref([])
 const categories = ref([])
 const orgs = ref([])
@@ -22,25 +21,23 @@ const disposalMethods = [{ label: '♻️ 回收', value: 'recycle' }, { label: 
 async function load() {
   loading.value = true
   try {
-    const [scrap, disposed, abandoned, apps, cats, orgList] = await Promise.all([
+    const [scrap, disposed, apps, cats, orgList] = await Promise.all([
       operationApi.scrapWarehouse({ status: '已报废' }),
       operationApi.scrapWarehouse({ status: '已处置' }),
-      operationApi.scrapWarehouse({ status: '已废弃' }),
       operationApi.scrap({ status: 'approved' }),
       genericApi.list('asset-categories').catch(() => []),
       genericApi.list('organizations').catch(() => []),
     ])
     scrapRows.value = scrap || []
     disposedRows.value = disposed || []
-    abandonedRows.value = abandoned || []
     applications.value = apps || []
     categories.value = cats || []
     orgs.value = orgList || []
     page.value = 1
-  } catch { scrapRows.value = []; disposedRows.value = []; abandonedRows.value = [] } finally { loading.value = false }
+  } catch { scrapRows.value = []; disposedRows.value = [] } finally { loading.value = false }
 }
 
-const currentRows = computed(() => tab.value === 'scrap' ? scrapRows.value : tab.value === 'disposed' ? disposedRows.value : abandonedRows.value)
+const currentRows = computed(() => tab.value === 'disposed' ? disposedRows.value : scrapRows.value)
 const filtered = computed(() => {
   const kw = keyword.value?.trim()
   return currentRows.value.filter(r => {
@@ -76,19 +73,10 @@ onMounted(load)
 <template>
   <div class="am-page">
     <div class="am-card">
-      <div class="am-toolbar"><div class="am-card-title">🗑️ 废旧物资</div><div class="spacer"></div><span class="am-muted">报废 {{ scrapRows.length }} / 已处置 {{ disposedRows.length }} / 废弃 {{ abandonedRows.length }}</span></div>
+      <div class="am-toolbar"><div class="am-card-title">🗑️ 废旧物资</div><div class="spacer"></div><span class="am-muted">报废 {{ scrapRows.length }} / 已处置 {{ disposedRows.length }}</span></div>
       <div class="main-tabs">
-        <el-button v-for="t in [{v:'scrap',l:'📋 报废物资'},{v:'disposed',l:'✅ 已处置'},{v:'abandoned',l:'🔧 废弃物资'}]" :key="t.v"
+        <el-button v-for="t in [{v:'scrap',l:'📋 报废物资'},{v:'disposed',l:'✅ 已处置'}]" :key="t.v"
                    :type="tab === t.v ? 'primary' : 'default'" @click="switchTab(t.v)">{{ t.l }}</el-button>
-      </div>
-      <div class="am-toolbar" v-if="tab === 'abandoned'">
-        <el-input v-model="keyword" placeholder="搜索资产编号/名称..." clearable style="width: 240px" @keyup.enter="page = 1" />
-        <el-select v-model="categoryId" placeholder="全部分类" clearable style="width: 180px" @change="page = 1"><el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" /></el-select>
-        <el-button @click="page = 1">搜索</el-button>
-        <div class="spacer"></div>
-        <span class="am-muted">共 {{ filtered.length }} 条</span>
-        <span>每页</span>
-        <el-select v-model="perPage" style="width: 90px" @change="page = 1"><el-option :value="10" label="10" /><el-option :value="20" label="20" /><el-option :value="50" label="50" /><el-option :value="100" label="100" /></el-select>
       </div>
       <div v-if="loading" class="am-card"><el-skeleton :rows="5" animated /></div>
       <div v-else-if="!paged.length" class="am-empty">仓库暂无记录</div>
@@ -110,15 +98,6 @@ onMounted(load)
         <el-table-column prop="purchaseDate" label="购置日期" /><el-table-column prop="originalValue" label="原值" /><el-table-column prop="netValue" label="净值" />
         <el-table-column label="处置方式"><template #default="{ row }">{{ methodLabel(row.disposalMethod) }}</template></el-table-column>
         <el-table-column prop="disposalDate" label="处置日期" />
-      </el-table>
-
-      <el-table v-else :data="paged" stripe border>
-        <el-table-column type="index" label="序号" width="60" />
-        <el-table-column prop="assetNo" label="资产编号" /><el-table-column prop="name" label="资产名称" />
-        <el-table-column label="分类"><template #default="{ row }">{{ categoryName(row.categoryId) }}</template></el-table-column>
-        <el-table-column label="组织"><template #default="{ row }">{{ orgName(row.orgId) }}</template></el-table-column>
-        <el-table-column prop="originalValue" label="原值" /><el-table-column prop="disposalDate" label="废弃日期" />
-        <el-table-column prop="wearLevel" label="磨损等级" /><el-table-column prop="replacement" label="换新物资" />
       </el-table>
 
       <div class="am-toolbar" v-if="filtered.length" style="margin-top: 12px">

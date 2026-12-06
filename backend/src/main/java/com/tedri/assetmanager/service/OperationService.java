@@ -231,7 +231,7 @@ public class OperationService {
     public Long startRepair(Requests.RepairStartRequest request) {
         Asset asset = assetService.requireScoped(request.getAssetId());
         if (List.of(AssetService.STATUS_REPAIRING, AssetService.STATUS_SCRAPPED,
-                AssetService.STATUS_ABANDONED, AssetService.STATUS_DISPOSED).contains(asset.getStatus())) {
+                AssetService.STATUS_DISPOSED).contains(asset.getStatus())) {
             throw new BusinessException(ErrorCode.CONFLICT, "当前资产状态不可送修：" + asset.getStatus());
         }
         assetService.setStatusKeepInfo(request.getAssetId(), AssetService.STATUS_REPAIRING,
@@ -280,7 +280,7 @@ public class OperationService {
         boolean toUse = "return".equalsIgnoreCase(request.getAfterRepair())
                 && asset.getKeeper() != null && !asset.getKeeper().isBlank();
         assetService.finishRepair(repair.getAssetId(),
-                toUse ? AssetService.STATUS_IN_USE : AssetService.STATUS_IN_STOCK,
+                toUse ? AssetService.STATUS_BORROWED : AssetService.STATUS_IN_STOCK,
                 "维修", request.getRepairResultDesc(), toUse);
     }
 
@@ -313,7 +313,7 @@ public class OperationService {
             wrapper.eq(Asset::getStatus, status);
         } else {
             wrapper.in(Asset::getStatus, List.of(AssetService.STATUS_SCRAPPED,
-                    AssetService.STATUS_ABANDONED, AssetService.STATUS_DISPOSED));
+                    AssetService.STATUS_DISPOSED));
         }
         dataScope.applyAssetWrapper(wrapper, null, null);
         wrapper.orderByDesc(Asset::getId);

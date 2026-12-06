@@ -316,12 +316,12 @@ function statusStyle(status) {
   const configured = statuses.value.find(s => s.name === status)
   if (configured?.colorBg) return { backgroundColor: configured.colorBg, color: configured.colorText || '#fff' }
   const fallback = {
-    '在库': ['#cce5ff', '#004085'], '已借出': ['#d4edda', '#155724'], '在用': ['#d4edda', '#155724'],
+    '在库': ['#cce5ff', '#004085'], '已借出': ['#d4edda', '#155724'],
     '维修中': ['#ffc107', '#000000'], '已报废': ['#dc3545', '#ffffff'], '已处置': ['#6c757d', '#ffffff'],
   }[status] || ['#e2e6ea', '#333333']
   return { backgroundColor: fallback[0], color: fallback[1] }
 }
-function canTransfer(row) { return row.keeper && ['已借出', '在用'].includes(row.status) }
+function canTransfer(row) { return row.keeper && row.status === '已借出' }
 function personOf(tx) {
   const t = tx.transactionType
   if (['借用', '转让', '维修领用'].includes(t)) return tx.toUser || '-'

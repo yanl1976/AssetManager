@@ -27,11 +27,9 @@ import java.util.UUID;
 @Service
 public class AssetService {
     public static final String STATUS_IN_STOCK = "在库";
-    public static final String STATUS_IN_USE = "在用";
     public static final String STATUS_BORROWED = "已借出";
     public static final String STATUS_REPAIRING = "维修中";
     public static final String STATUS_SCRAPPED = "已报废";
-    public static final String STATUS_ABANDONED = "已废弃";
     public static final String STATUS_DISPOSED = "已处置";
 
     private final AssetMapper assetMapper;
