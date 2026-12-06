@@ -51,8 +51,11 @@ public class AssetController {
                                      @RequestParam(required = false) String keyword,
                                      @RequestParam(required = false) String status,
                                      @RequestParam(required = false) Long orgId,
-                                     @RequestParam(required = false) Long categoryId) {
-        return Result.ok(assetService.page(current, size, keyword, status, orgId, categoryId));
+                                     @RequestParam(required = false) Long categoryId,
+                                     @RequestParam(required = false) String dept,
+                                     @RequestParam(required = false) String brand,
+                                     @RequestParam(required = false) String orgIds) {
+        return Result.ok(assetService.page(current, size, keyword, status, orgId, categoryId, dept, brand, orgIds));
     }
 
     @GetMapping("/{id}")

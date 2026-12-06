@@ -45,18 +45,33 @@ public class AssetService {
         this.dataScope = dataScope;
     }
 
-    public IPage<Asset> page(long current, long size, String keyword, String status, Long orgId, Long categoryId) {
+    public IPage<Asset> page(long current, long size, String keyword, String status, Long orgId, Long categoryId,
+                             String dept, String brand, String orgIds) {
         LambdaQueryWrapper<Asset> wrapper = new LambdaQueryWrapper<>();
         if (keyword != null && !keyword.isBlank()) {
             wrapper.and(w -> w.like(Asset::getAssetNo, keyword)
                     .or().like(Asset::getName, keyword)
+                    .or().like(Asset::getBrand, keyword)
+                    .or().like(Asset::getModel, keyword)
                     .or().like(Asset::getSerialNo, keyword)
                     .or().like(Asset::getKeeper, keyword));
         }
-        if (status != null && !status.isBlank()) {
-            wrapper.eq(Asset::getStatus, status);
-        }
+        if (status != null && !status.isBlank()) wrapper.eq(Asset::getStatus, status);
+        if (dept != null && !dept.isBlank()) wrapper.eq(Asset::getDept, dept);
+        if (brand != null && !brand.isBlank()) wrapper.like(Asset::getBrand, brand);
+
         dataScope.applyAssetWrapper(wrapper, orgId, categoryId);
+        if (orgIds != null && !orgIds.isBlank()) {
+            java.util.List<Long> ids = new java.util.ArrayList<>();
+            for (String part : orgIds.split(",")) {
+                try {
+                    long id = Long.parseLong(part.trim());
+                    if (dataScope.canAccessOrg(id)) ids.add(id);
+                } catch (NumberFormatException ignored) { /* 跳过非法值 */ }
+            }
+            if (ids.isEmpty()) wrapper.eq(Asset::getId, -1L);
+            else wrapper.in(Asset::getOrgId, ids);
+        }
         wrapper.orderByDesc(Asset::getId);
         return assetMapper.selectPage(new Page<>(current, size), wrapper);
     }
