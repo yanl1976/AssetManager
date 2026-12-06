@@ -32,6 +32,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -133,7 +134,7 @@ public class AssetController {
 
         List<List<Object>> rows = new ArrayList<>();
         for (Asset a : assets) {
-            rows.add(List.of(
+            rows.add(Arrays.asList(
                     a.getAssetNo(), a.getName(),
                     categoryNames.getOrDefault(a.getCategoryId(), ""),
                     orgNames.getOrDefault(a.getOrgId(), ""),
