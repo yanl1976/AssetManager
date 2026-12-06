@@ -21,16 +21,16 @@ const initVisible = ref(false)
 const initForm = ref({ password: '', items: [] })
 
 const entries = [
-  { icon: '🏗️', label: '组织架构', path: '/organizations' },
-  { icon: '🏷️', label: '资产分类', path: '/asset-categories' },
-  { icon: '🏗️', label: '组织管理', path: '/organizations' },
-  { icon: '📊', label: '资产状态', action: 'status' },
-  { icon: '📋', label: '变动记录', path: '/transactions' },
-  { icon: '⚙️', label: '用户管理', path: '/users' },
-  { icon: '💾', label: '数据备份', path: '/backup' },
-  { icon: '📑', label: '操作日志', path: '/logs' },
-  { icon: '🏷️', label: '编码规则', path: '/code-rules' },
-  { icon: '🗑️', label: '系统初始化', action: 'init' },
+  { icon: '🏗️', label: '组织架构', desc: '组织结构与人员管理', color: '#0d6efd', path: '/organizations' },
+  { icon: '🏷️', label: '资产分类', desc: '设备分类管理', color: '#fd7e14', path: '/asset-categories' },
+  { icon: '📊', label: '资产状态', desc: '资产状态参数管理', color: '#20c997', action: 'status' },
+  { icon: '📋', label: '变动记录', desc: '资产领用归还记录', color: '#6610f2', path: '/transactions' },
+  { icon: '⚙️', label: '用户管理', desc: '用户权限管理', color: '#e83e8c', path: '/users' },
+  { icon: '💾', label: '数据备份', desc: '系统数据备份与恢复', color: '#198754', path: '/backup' },
+  { icon: '📑', label: '操作日志', desc: '系统操作记录查询', color: '#0dcaf0', path: '/logs' },
+  { icon: '🔃', label: '服务重启', desc: '重启资产管理服务', color: '#ffc107', disabled: true, tip: '容器化部署后已禁用在线重启，请按发布流程由运维处理。' },
+  { icon: '🏷️', label: '编码规则', desc: '资产编号编码规则', color: '#fd7e14', path: '/code-rules' },
+  { icon: '🗑️', label: '系统初始化', desc: '清除系统数据', color: '#dc3545', action: 'init' },
 ]
 const initItems = [
   { label: '资产数据', value: 'assets' }, { label: '变动记录数据', value: 'transactions' },
@@ -52,6 +52,7 @@ async function load() {
 }
 
 function openEntry(e) {
+  if (e.disabled) { ElMessage.info(e.tip || '该功能当前不可用'); return }
   if (e.action === 'status') { statusForm.value = {}; statusVisible.value = true }
   else if (e.action === 'init') { initForm.value = { password: '', items: [] }; initVisible.value = true }
   else if (e.path) router.push(e.path)
@@ -88,9 +89,17 @@ onMounted(() => { load(); if (route.meta.tab) tab.value = route.meta.tab })
     <div class="am-card">
       <div class="am-toolbar"><div class="am-card-title">⚙️ 系统管理</div><div class="spacer"></div><el-button @click="load">刷新</el-button></div>
 
-      <div class="entry-grid">
-        <div v-for="e in entries" :key="e.label" class="entry-card" @click="openEntry(e)">
-          <div class="entry-icon">{{ e.icon }}</div><div class="entry-label">{{ e.label }}</div>
+      <div class="system-grid">
+        <div
+          v-for="e in entries"
+          :key="e.label"
+          class="system-card"
+          :class="{ disabled: e.disabled }"
+          @click="openEntry(e)"
+        >
+          <div class="icon-box" :style="{ background: e.color }">{{ e.icon }}</div>
+          <div class="system-card-title">{{ e.label }}</div>
+          <div class="system-card-desc">{{ e.desc }}</div>
         </div>
       </div>
 
@@ -152,9 +161,44 @@ onMounted(() => { load(); if (route.meta.tab) tab.value = route.meta.tab })
 </template>
 
 <style scoped>
-.entry-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin: 14px 0; }
-.entry-card { border: 1px solid var(--am-line); border-radius: 8px; padding: 18px 12px; text-align: center; cursor: pointer; }
-.entry-card:hover { border-color: var(--am-brand); background: rgba(31,78,121,.05); }
-.entry-icon { font-size: 28px; }
-.entry-label { margin-top: 8px; font-weight: 600; }
+.system-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(180px, 1fr));
+  gap: 16px;
+  margin: 14px 0 20px;
+}
+.system-card {
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  padding: 20px 12px;
+  text-align: center;
+  cursor: pointer;
+  background: var(--am-card);
+  transition: all .3s;
+}
+.system-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 4px 15px rgba(0,0,0,.1);
+  border-color: #667eea;
+}
+.system-card.disabled { opacity: .68; }
+.icon-box {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 24px;
+}
+.system-card-title { margin-top: 12px; color: #333; font-size: 15px; font-weight: 700; }
+.system-card:hover .system-card-title { color: #667eea; }
+.system-card-desc { margin-top: 4px; color: #909399; font-size: 12px; }
+@media (max-width: 1100px) {
+  .system-grid { grid-template-columns: repeat(2, minmax(180px, 1fr)); }
+}
+@media (max-width: 640px) {
+  .system-grid { grid-template-columns: 1fr; }
+}
 </style>

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { authApi, organizationApi, systemApi } from '../api'
@@ -13,45 +13,50 @@ const version = ref('')
 const passwordVisible = ref(false)
 const passwordForm = ref({ oldPassword: '', newPassword: '' })
 
-const groups = [
-  { title: '', items: [
-    { path: '/assets', label: '资产台账' },
-    { path: '/persons-card', label: '员工卡片' },
-    { path: '/public-search', label: '设备检索', external: true },
-    { path: '/assets/borrow', label: '资产借用' },
-    { path: '/assets/return', label: '资产归还' },
-    { path: '/approvals', label: '审批管理' },
-  ] },
-  { title: '业务管理', items: [
-    { path: '/assets/scrap', label: '资产报废' },
-    { path: '/repairs', label: '设备维修' },
-    { path: '/tool/exchange', label: '工具以旧换新' },
-    { path: '/stock/simple', label: '物资出入库' },
-    { path: '/warehouse', label: '废旧物资' },
-    { path: '/suppliers', label: '供应商管理' },
-  ] },
-  { title: '报表统计', items: [
-    { path: '/reports', label: '报表统计' },
-    { path: '/dashboard', label: '仪表盘' },
-  ] },
-  { title: '系统管理', admin: true, items: [
-    { path: '/system', label: '系统管理' },
-    { path: '/organizations', label: '组织架构' },
-    { path: '/code-rules', label: '编码规则' },
-    { path: '/users', label: '用户管理' },
-    { path: '/logs', label: '操作日志' },
-    { path: '/backup', label: '数据备份' },
-    { path: '/transactions', label: '变动记录' },
-    { path: '/system/init', label: '系统初始化' },
-  ] },
+const topItems = [
+  { path: '/assets', label: '资产台账', icon: '📦' },
+  { path: '/persons-card', label: '员工卡片', icon: '🪪' },
+  { path: '/public-search', label: '设备检索', icon: '🔍', external: true },
+  { path: '/assets/borrow', label: '资产借用', icon: '🤝' },
+  { path: '/assets/return', label: '资产归还', icon: '↩️' },
+  { path: '/approvals', label: '审批管理', icon: '✅' },
 ]
+const bizItems = [
+  { path: '/assets/scrap', label: '资产报废' },
+  { path: '/repairs', label: '设备维修' },
+  { path: '/tool/exchange', label: '工具以旧换新' },
+  { path: '/stock/simple', label: '物资出入库' },
+  { path: '/warehouse', label: '废旧物资' },
+  { path: '/suppliers', label: '供应商管理' },
+]
+const reportItems = [
+  { path: '/reports', label: '报表统计' },
+  { path: '/dashboard', label: '仪表盘' },
+]
+const themeOptions = [
+  { value: 'simple', label: '简', title: '简洁' },
+  { value: 'business', label: '商', title: '商务' },
+  { value: 'standard', label: '标', title: '标准' },
+]
+const openGroups = ref({ biz: false, report: false })
 
 const activePath = computed(() => route.path)
 const pageTitle = computed(() => route.meta.title || '资产管理系统')
-const visibleGroups = computed(() => groups.filter(g => !g.admin || userStore.profile?.role === 'admin'))
+const isAdmin = computed(() => userStore.profile?.role === 'admin')
 
 function isActive(path) {
   return activePath.value === path || (path !== '/' && activePath.value.startsWith(path + '/'))
+}
+function isAnyActive(items) {
+  return items.some(item => isActive(item.path))
+}
+watch(() => route.path, () => {
+  if (isAnyActive(bizItems)) openGroups.value.biz = true
+  if (isAnyActive(reportItems)) openGroups.value.report = true
+}, { immediate: true })
+
+function toggleGroup(key) {
+  openGroups.value[key] = !openGroups.value[key]
 }
 
 onMounted(async () => {
@@ -74,6 +79,11 @@ function navigate(path, external) {
   drawer.value = false
   if (external) window.open(path, '_blank')
   else router.push(path)
+}
+
+function isThemeActive(value) {
+  if (value === 'standard') return ['standard', 'default', 'dark'].includes(userStore.theme)
+  return userStore.theme === value
 }
 
 async function switchTheme(theme) {
@@ -104,23 +114,58 @@ async function doLogout() {
 <template>
   <div class="layout">
     <aside class="sidebar">
-      <div class="logo"><span class="logo-mark">▣</span><span>{{ userStore.systemName }}</span></div>
-      <nav v-for="group in visibleGroups" :key="group.title" class="nav-group">
-        <div v-if="group.title" class="nav-title">{{ group.title }}</div>
+      <div class="sidebar-head"><h5>🏢 资产管理系统</h5></div>
+      <nav class="sidebar-nav">
         <div
-          v-for="item in group.items"
+          v-for="item in topItems"
           :key="item.path"
           class="nav-item"
           :class="{ active: isActive(item.path) }"
           @click="navigate(item.path, item.external)"
-        >{{ item.label }}</div>
-      </nav>
-      <div class="theme-switch">
-        <div class="theme-label">切换配色</div>
-        <div class="theme-buttons">
-          <button v-for="t in [{v:'simple',l:'简'},{v:'business',l:'商'},{v:'standard',l:'标'},{v:'dark',l:'深'}]" :key="t.v"
-                  :class="['theme-btn', { active: userStore.theme === t.v }]" @click="switchTheme(t.v)">{{ t.l }}</button>
+        ><span class="nav-icon">{{ item.icon }}</span>{{ item.label }}</div>
+
+        <div class="nav-item menu-toggle" :class="{ active: isAnyActive(bizItems) }" @click="toggleGroup('biz')">
+          <span><span class="nav-icon">⚙️</span>业务管理</span>
+          <span class="chevron" :class="{ open: openGroups.biz }">▾</span>
         </div>
+        <div class="nav-submenu" :class="{ open: openGroups.biz }">
+          <div
+            v-for="item in bizItems"
+            :key="item.path"
+            class="nav-item submenu-item"
+            :class="{ active: isActive(item.path) }"
+            @click="navigate(item.path)"
+          ><span class="submenu-arrow">›</span>{{ item.label }}</div>
+        </div>
+
+        <div class="nav-item menu-toggle" :class="{ active: isAnyActive(reportItems) }" @click="toggleGroup('report')">
+          <span><span class="nav-icon">📊</span>报表统计</span>
+          <span class="chevron" :class="{ open: openGroups.report }">▾</span>
+        </div>
+        <div class="nav-submenu" :class="{ open: openGroups.report }">
+          <div
+            v-for="item in reportItems"
+            :key="item.path"
+            class="nav-item submenu-item"
+            :class="{ active: isActive(item.path) }"
+            @click="navigate(item.path)"
+          ><span class="submenu-arrow">›</span>{{ item.label }}</div>
+        </div>
+
+        <div v-if="isAdmin" class="nav-item" :class="{ active: isActive('/system') }" @click="navigate('/system')">
+          <span class="nav-icon">⚙️</span>系统管理
+        </div>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="theme-switch">
+          <div class="theme-label">切换配色:</div>
+          <div class="theme-buttons">
+            <button v-for="t in themeOptions" :key="t.value"
+                    :class="['theme-btn', { active: isThemeActive(t.value) }]"
+                    :title="t.title" @click="switchTheme(t.value)">{{ t.label }}</button>
+          </div>
+        </div>
+        <div class="nav-item logout-nav" @click="doLogout"><span class="nav-icon">🚪</span>退出登录</div>
       </div>
     </aside>
 
@@ -149,11 +194,59 @@ async function doLogout() {
 
     <el-drawer v-model="drawer" direction="ltr" size="240px" :with-header="false">
       <div class="drawer-menu">
-        <div class="logo"><span class="logo-mark">▣</span><span>{{ userStore.systemName }}</span></div>
-        <nav v-for="group in visibleGroups" :key="group.title" class="nav-group">
-          <div v-if="group.title" class="nav-title">{{ group.title }}</div>
-          <div v-for="item in group.items" :key="item.path" class="nav-item" :class="{ active: isActive(item.path) }" @click="navigate(item.path, item.external)">{{ item.label }}</div>
+        <div class="sidebar-head"><h5>🏢 资产管理系统</h5></div>
+        <nav class="sidebar-nav">
+          <div
+            v-for="item in topItems"
+            :key="item.path"
+            class="nav-item"
+            :class="{ active: isActive(item.path) }"
+            @click="navigate(item.path, item.external)"
+          ><span class="nav-icon">{{ item.icon }}</span>{{ item.label }}</div>
+
+          <div class="nav-item menu-toggle" :class="{ active: isAnyActive(bizItems) }" @click="toggleGroup('biz')">
+            <span><span class="nav-icon">⚙️</span>业务管理</span>
+            <span class="chevron" :class="{ open: openGroups.biz }">▾</span>
+          </div>
+          <div class="nav-submenu" :class="{ open: openGroups.biz }">
+            <div
+              v-for="item in bizItems"
+              :key="item.path"
+              class="nav-item submenu-item"
+              :class="{ active: isActive(item.path) }"
+              @click="navigate(item.path)"
+            ><span class="submenu-arrow">›</span>{{ item.label }}</div>
+          </div>
+
+          <div class="nav-item menu-toggle" :class="{ active: isAnyActive(reportItems) }" @click="toggleGroup('report')">
+            <span><span class="nav-icon">📊</span>报表统计</span>
+            <span class="chevron" :class="{ open: openGroups.report }">▾</span>
+          </div>
+          <div class="nav-submenu" :class="{ open: openGroups.report }">
+            <div
+              v-for="item in reportItems"
+              :key="item.path"
+              class="nav-item submenu-item"
+              :class="{ active: isActive(item.path) }"
+              @click="navigate(item.path)"
+            ><span class="submenu-arrow">›</span>{{ item.label }}</div>
+          </div>
+
+          <div v-if="isAdmin" class="nav-item" :class="{ active: isActive('/system') }" @click="navigate('/system')">
+            <span class="nav-icon">⚙️</span>系统管理
+          </div>
         </nav>
+        <div class="sidebar-footer">
+          <div class="theme-switch">
+            <div class="theme-label">切换配色:</div>
+            <div class="theme-buttons">
+              <button v-for="t in themeOptions" :key="t.value"
+                      :class="['theme-btn', { active: isThemeActive(t.value) }]"
+                      :title="t.title" @click="switchTheme(t.value)">{{ t.label }}</button>
+            </div>
+          </div>
+          <div class="nav-item logout-nav" @click="doLogout"><span class="nav-icon">🚪</span>退出登录</div>
+        </div>
       </div>
     </el-drawer>
 
@@ -172,20 +265,61 @@ async function doLogout() {
 
 <style scoped>
 .layout { display: flex; min-height: 100vh; }
-.sidebar { width: 220px; flex: 0 0 220px; background: var(--am-navy); color: #c9d8f0; padding: 16px 0; }
-.logo { display: flex; align-items: center; gap: 8px; padding: 0 18px 18px; color: #fff; font-weight: 700; font-size: 16px; border-bottom: 1px solid rgba(255,255,255,.12); margin-bottom: 10px; }
-.logo-mark { color: #9fc0ff; font-size: 20px; }
-.nav-title { padding: 12px 18px 5px; font-size: 11px; letter-spacing: 1px; opacity: .55; }
-.nav-item { padding: 9px 18px; font-size: 14px; cursor: pointer; border-left: 3px solid transparent; }
-.nav-item:hover { background: rgba(255,255,255,.08); }
-.nav-item.active { background: var(--am-brand); color: #fff; border-left-color: #9fc0ff; }
-.theme-switch { margin-top: 16px; padding: 12px 18px; border-top: 1px solid rgba(255,255,255,.12); }
-.theme-label { font-size: 11px; opacity: .55; margin-bottom: 8px; }
+.sidebar {
+  width: 220px;
+  flex: 0 0 220px;
+  background: var(--am-sidebar-bg);
+  color: var(--am-sidebar-text);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  box-shadow: 2px 0 10px rgba(0,0,0,.08);
+}
+.sidebar-head {
+  padding: 15px;
+  text-align: center;
+  border-bottom: 1px solid var(--am-sidebar-border);
+}
+.sidebar-head h5 { color: #fff; margin: 0; font-size: 16px; font-weight: 700; }
+.sidebar-nav { flex: 1; padding: 4px 0; }
+.nav-item {
+  padding: 12px 20px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  border-left: 3px solid transparent;
+  transition: all .3s;
+}
+.nav-item:hover { background: var(--am-sidebar-hover); border-left-color: var(--am-sidebar-active); }
+.nav-item.active { background: var(--am-sidebar-hover); border-left-color: var(--am-sidebar-active); }
+.nav-icon { display: inline-block; width: 20px; margin-right: 10px; text-align: center; }
+.menu-toggle { justify-content: space-between; width: 100%; }
+.chevron { font-size: 12px; transition: transform .3s; }
+.chevron.open { transform: rotate(180deg); }
+.nav-submenu { display: none; padding-left: 15px; }
+.nav-submenu.open { display: block; }
+.submenu-item { padding: 8px 15px 8px 25px; font-size: 14px; font-weight: 400; }
+.submenu-arrow { display: inline-block; width: 18px; margin-right: 8px; opacity: .8; }
+.sidebar-footer { border-top: 1px solid var(--am-sidebar-border); }
+.theme-switch { padding: 12px 18px; }
+.theme-label { font-size: 12px; opacity: .75; margin-bottom: 8px; }
 .theme-buttons { display: flex; gap: 6px; }
-.theme-btn { flex: 1; background: transparent; border: 1px solid rgba(255,255,255,.3); color: #c9d8f0; border-radius: 4px; padding: 4px 0; cursor: pointer; }
-.theme-btn.active { background: var(--am-brand); border-color: var(--am-brand); color: #fff; }
+.theme-btn {
+  flex: 1;
+  background: transparent;
+  border: 1px solid rgba(255,255,255,.45);
+  color: inherit;
+  border-radius: 4px;
+  padding: 4px 0;
+  cursor: pointer;
+}
+html[data-theme='simple'] .theme-btn { border-color: rgba(0,0,0,.25); }
+.theme-btn.active { background: var(--am-sidebar-active); border-color: var(--am-sidebar-active); color: #fff; }
+.logout-nav { border-top: 1px solid var(--am-sidebar-border); border-left-width: 3px; }
 .shell { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.topbar { height: 56px; background: #fff; border-bottom: 1px solid var(--am-line); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+.topbar { height: 56px; background: var(--am-card); border-bottom: 1px solid var(--am-line); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
 .top-left, .top-right { display: flex; align-items: center; gap: 12px; }
 .crumb { color: var(--am-muted); font-size: 13px; }
 .version { color: var(--am-muted); font-size: 12px; }
@@ -193,7 +327,7 @@ async function doLogout() {
 .avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--am-brand); color: #fff; display: grid; place-items: center; }
 .content { flex: 1; background: var(--am-bg); min-height: 0; }
 .menu-button { display: none; }
-.drawer-menu { background: var(--am-navy); color: #c9d8f0; min-height: 100%; padding: 16px 0; }
+.drawer-menu { background: var(--am-sidebar-bg); color: var(--am-sidebar-text); min-height: 100%; display: flex; flex-direction: column; }
 @media (max-width: 860px) {
   .sidebar { display: none; }
   .menu-button { display: inline-flex; }

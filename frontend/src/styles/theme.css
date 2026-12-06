@@ -7,6 +7,11 @@
   --am-text: #1f2937;
   --am-muted: #6b7280;
   --am-line: #e5eaf2;
+  --am-sidebar-bg: #2c3e50;
+  --am-sidebar-text: #ecf0f1;
+  --am-sidebar-hover: #34495e;
+  --am-sidebar-active: #667eea;
+  --am-sidebar-border: rgba(255,255,255,.12);
   --am-success: #16a34a;
   --am-warn: #f59e0b;
   --am-danger: #dc2626;
@@ -19,15 +24,40 @@
   --el-color-primary-dark-2: #123a8c;
 }
 
-html[data-theme='simple'], html[data-theme='standard'] {
-  --am-brand: #1e5eff;
-  --am-brand-dark: #123a8c;
-  --am-navy: #0f2e5c;
-  --am-bg: #f4f7fb;
+html[data-theme='simple'] {
+  --am-brand: #4a90d9;
+  --am-brand-dark: #3a78b5;
+  --am-navy: #f8f9fa;
+  --am-bg: #f5f6fa;
   --am-card: #ffffff;
-  --am-text: #1f2937;
-  --am-muted: #6b7280;
-  --am-line: #e5eaf2;
+  --am-text: #333;
+  --am-muted: #7f8c8d;
+  --am-line: #dee2e6;
+  --am-sidebar-bg: #f8f9fa;
+  --am-sidebar-text: #333;
+  --am-sidebar-hover: #e9ecef;
+  --am-sidebar-active: #4a90d9;
+  --am-sidebar-border: #dee2e6;
+  --el-color-primary: #4a90d9;
+  --el-color-primary-dark-2: #3a78b5;
+}
+
+html[data-theme='standard'] {
+  --am-brand: #667eea;
+  --am-brand-dark: #4c5fbd;
+  --am-navy: #2c3e50;
+  --am-bg: #f5f6fa;
+  --am-card: #ffffff;
+  --am-text: #2c3e50;
+  --am-muted: #7f8c8d;
+  --am-line: #dfe6e9;
+  --am-sidebar-bg: #2c3e50;
+  --am-sidebar-text: #ecf0f1;
+  --am-sidebar-hover: #34495e;
+  --am-sidebar-active: #667eea;
+  --am-sidebar-border: rgba(255,255,255,.12);
+  --el-color-primary: #667eea;
+  --el-color-primary-dark-2: #4c5fbd;
 }
 
 html[data-theme='business'] {
@@ -39,6 +69,11 @@ html[data-theme='business'] {
   --am-text: #1f2937;
   --am-muted: #66736d;
   --am-line: #dceae4;
+  --am-sidebar-bg: linear-gradient(180deg, #1a365d 0%, #0f172a 100%);
+  --am-sidebar-text: #e2e8f0;
+  --am-sidebar-hover: #2d4a7c;
+  --am-sidebar-active: #3b82f6;
+  --am-sidebar-border: rgba(255,255,255,.12);
   --el-color-primary: #0f8f6b;
   --el-color-primary-dark-2: #0a664e;
 }
@@ -52,6 +87,11 @@ html[data-theme='dark'] {
   --am-text: #e5e7eb;
   --am-muted: #9ca3af;
   --am-line: #374151;
+  --am-sidebar-bg: #0b1730;
+  --am-sidebar-text: #c9d8f0;
+  --am-sidebar-hover: #17284a;
+  --am-sidebar-active: #6c9bff;
+  --am-sidebar-border: rgba(255,255,255,.12);
   --el-color-primary: #6c9bff;
   --el-color-primary-light-3: #4d80ff;
   --el-color-primary-light-5: #3b66cc;
