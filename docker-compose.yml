@@ -18,7 +18,7 @@ services:
       timeout: 5s
       retries: 12
     ports:
-      - "127.0.0.1:${MYSQL_HOST_PORT:-3307}:3306"
+      - "127.0.0.1:${MYSQL_HOST_PORT:-9300}:3306"
 
   backend:
     build: ./backend
@@ -47,7 +47,7 @@ services:
       - ${UPLOAD_HOST_DIR}:/app/uploads
       - ${BACKUP_HOST_DIR}:/app/backups
     ports:
-      - "${BACKEND_HOST_PORT:-8080}:8080"
+      - "${BACKEND_HOST_PORT:-9200}:8080"
 
   frontend:
     build: ./frontend
@@ -56,7 +56,7 @@ services:
     depends_on:
       - backend
     ports:
-      - "${FRONTEND_HOST_PORT:-80}:80"
+      - "${FRONTEND_HOST_PORT:-9100}:80"
 
 volumes:
   mysql_data:

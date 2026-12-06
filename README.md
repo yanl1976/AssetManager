@@ -9,7 +9,7 @@
 | 后端 | Java 17 / Spring Boot 3 / MyBatis-Plus / Spring Security + JWT |
 | 数据库 | MySQL 8.0（全量迁移旧 SQLite 20 张业务表，保留 legacy_id 映射） |
 | 前端 | Vue 3 / Vite / Element Plus / Pinia / Vue Router |
-| 部署 | Docker Compose（mysql + backend + nginx），配置由 `.env` 注入 |
+| 部署 | Docker Compose（mysql + backend + 前端内置 nginx 容器），宿主机端口按 `docs/生产机端口分配表.md` 分配，不部署独立 nginx |
 | 版本 | 根目录 `VERSION` 为唯一版本来源 |
 
 ## 全局规范
