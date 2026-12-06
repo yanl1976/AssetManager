@@ -76,12 +76,19 @@ function pickPerson(p) {
 function personOf(tx) {
   const t = tx.transactionType
   if (t === '借用' || t === '转让' || t === '维修领用') return tx.toUser || '-'
-  if (t === '归还') return tx.fromUser || '-'
+  if (t === '归还') {
+    const to = tx.toUser || ''
+    return to ? `${tx.fromUser || '-'} → ${to}` : (tx.fromUser || '-')
+  }
   if (t === '送修' || t === '维修') return tx.fromUser || '-'
   return tx.toUser || tx.fromUser || '-'
 }
 function deptOf(tx) {
   const t = tx.transactionType
+  if (t === '归还') {
+    const to = tx.toDept || ''
+    return to ? `${tx.fromDept || '-'} → ${to}` : (tx.fromDept || '-')
+  }
   if (t === '借用' || t === '转让' || t === '维修领用') return tx.toDept
   return tx.fromDept
 }

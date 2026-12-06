@@ -325,11 +325,19 @@ function canTransfer(row) { return row.keeper && row.status === '已借出' }
 function personOf(tx) {
   const t = tx.transactionType
   if (['借用', '转让', '维修领用'].includes(t)) return tx.toUser || '-'
-  if (['归还', '送修', '维修'].includes(t)) return tx.fromUser || '-'
+  if (t === '归还') {
+    const to = tx.toUser || ''
+    return to ? `${tx.fromUser || '-'} → ${to}` : (tx.fromUser || '-')
+  }
+  if (['送修', '维修'].includes(t)) return tx.fromUser || '-'
   return tx.toUser || tx.fromUser || '-'
 }
 function deptOf(tx) {
   const t = tx.transactionType
+  if (t === '归还') {
+    const to = tx.toDept || ''
+    return to ? `${tx.fromDept || '-'} → ${to}` : (tx.fromDept || '-')
+  }
   return (['借用', '转让', '维修领用'].includes(t) ? tx.toDept : tx.fromDept) || '-'
 }
 function typeTag(t) {

@@ -9,10 +9,12 @@ import com.tedri.assetmanager.dto.Requests;
 import com.tedri.assetmanager.entity.Asset;
 import com.tedri.assetmanager.entity.AssetCodeRule;
 import com.tedri.assetmanager.entity.AssetTransaction;
+import com.tedri.assetmanager.entity.Organization;
 import com.tedri.assetmanager.entity.Person;
 import com.tedri.assetmanager.mapper.AssetCodeRuleMapper;
 import com.tedri.assetmanager.mapper.AssetMapper;
 import com.tedri.assetmanager.mapper.AssetTransactionMapper;
+import com.tedri.assetmanager.mapper.OrganizationMapper;
 import com.tedri.assetmanager.mapper.PersonMapper;
 import com.tedri.assetmanager.security.DataScopeService;
 import com.tedri.assetmanager.security.LoginUser;
@@ -50,14 +52,17 @@ public class AssetService {
     private final AssetTransactionMapper transactionMapper;
     private final AssetCodeRuleMapper codeRuleMapper;
     private final PersonMapper personMapper;
+    private final OrganizationMapper organizationMapper;
     private final DataScopeService dataScope;
 
     public AssetService(AssetMapper assetMapper, AssetTransactionMapper transactionMapper,
-                        AssetCodeRuleMapper codeRuleMapper, PersonMapper personMapper, DataScopeService dataScope) {
+                        AssetCodeRuleMapper codeRuleMapper, PersonMapper personMapper,
+                        OrganizationMapper organizationMapper, DataScopeService dataScope) {
         this.assetMapper = assetMapper;
         this.transactionMapper = transactionMapper;
         this.codeRuleMapper = codeRuleMapper;
         this.personMapper = personMapper;
+        this.organizationMapper = organizationMapper;
         this.dataScope = dataScope;
     }
 
@@ -67,6 +72,16 @@ public class AssetService {
         Person person = personMapper.selectOne(new LambdaQueryWrapper<Person>()
                 .eq(Person::getName, personName.trim()).last("LIMIT 1"));
         return person == null ? null : person.getDept();
+    }
+
+    /** 按姓名解析所属组织名，作为管理员接收资产时的所在部门（person.dept 常为空）。 */
+    public String resolveOrgName(String personName) {
+        if (personName == null || personName.isBlank()) return null;
+        Person person = personMapper.selectOne(new LambdaQueryWrapper<Person>()
+                .eq(Person::getName, personName.trim()).last("LIMIT 1"));
+        if (person == null || person.getOrgId() == null) return null;
+        Organization org = organizationMapper.selectById(person.getOrgId());
+        return org == null ? null : org.getName();
     }
 
     public IPage<Asset> page(long current, long size, String keyword, String status, Long orgId, Long categoryId,
@@ -189,6 +204,9 @@ public class AssetService {
         tx.setFromDept(asset.getDept());
         tx.setHandler(request.getHandler() != null && !request.getHandler().isBlank()
                 ? request.getHandler().trim() : operator());
+        String receiver = tx.getHandler();
+        tx.setToUser(receiver);
+        tx.setToDept(resolveOrgName(receiver));
         tx.setHandleDate(pending ? null : (request.getHandleDate() == null ? LocalDate.now() : request.getHandleDate()));
         tx.setRemark(request.getRemark());
         transactionMapper.insert(tx);
@@ -381,6 +399,7 @@ public class AssetService {
         } else if ("归还".equals(type)) {
             asset.setStatus(STATUS_IN_STOCK);
             asset.setKeeper(null);
+            if (tx.getToDept() != null && !tx.getToDept().isBlank()) asset.setDept(tx.getToDept());
         } else if ("转让".equals(type)) {
             if (tx.getToOrg() != null) asset.setOrgId(tx.getToOrg());
             if (tx.getToUser() != null) asset.setKeeper(tx.getToUser());
