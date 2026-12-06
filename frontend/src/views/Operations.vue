@@ -10,7 +10,7 @@ const loading = ref(false)
 const assets = ref([])
 const organizations = ref([])
 const dialog = ref({ visible: false, mode: 'borrow' })
-const form = ref({ assetId: null, toUser: '', fromOrg: null, toOrg: null, applyDate: '', remark: '' })
+const form = ref({ assetId: null, toUser: '', fromOrg: null, toOrg: null, applyDate: '', handler: '张东', remark: '' })
 
 const titles = { borrow: '借用登记', return: '归还登记', transfer: '转让登记' }
 
@@ -35,7 +35,7 @@ async function loadOptions() {
 
 function open(mode) {
   dialog.value = { visible: true, mode }
-  form.value = { assetId: null, toUser: '', fromOrg: null, toOrg: null, applyDate: '', remark: '' }
+  form.value = { assetId: null, toUser: '', fromOrg: null, toOrg: null, applyDate: '', handler: '张东', remark: '' }
 }
 
 async function submit() {
@@ -94,6 +94,7 @@ onMounted(() => { load(); loadOptions() })
         <el-form-item v-if="dialog.mode !== 'return'" label="接收人"><el-input v-model="form.toUser" /></el-form-item>
         <el-form-item v-if="dialog.mode !== 'return'" label="原组织"><el-select v-model="form.fromOrg" clearable style="width: 100%"><el-option v-for="o in organizations" :key="o.id" :label="o.name" :value="o.id" /></el-select></el-form-item>
         <el-form-item v-if="dialog.mode !== 'return'" label="目标组织"><el-select v-model="form.toOrg" clearable style="width: 100%"><el-option v-for="o in organizations" :key="o.id" :label="o.name" :value="o.id" /></el-select></el-form-item>
+        <el-form-item v-if="dialog.mode === 'return'" label="操作人"><el-input v-model="form.handler" /></el-form-item>
         <el-form-item label="日期"><el-date-picker v-model="form.applyDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item>
         <el-form-item label="备注"><el-input v-model="form.remark" type="textarea" :rows="3" /></el-form-item>
       </el-form>

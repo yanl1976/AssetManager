@@ -10,7 +10,7 @@ const searchResults = ref([])
 const selected = ref([])
 const allChecked = ref(false)
 const showConfirm = ref(false)
-const form = ref({ returnDate: new Date().toISOString().slice(0, 10), remark: '', quantity: 1 })
+const form = ref({ returnDate: new Date().toISOString().slice(0, 10), handler: '张东', remark: '', quantity: 1 })
 const categories = ref([])
 const orgs = ref([])
 
@@ -54,7 +54,7 @@ async function confirmReturn() {
   let ok = 0
   for (const row of rows) {
     try {
-      await operationApi.returnAsset({ assetId: row.id, handleDate: form.value.returnDate, remark: form.value.remark, quantity: form.value.quantity })
+      await operationApi.returnAsset({ assetId: row.id, handler: form.value.handler || '张东', handleDate: form.value.returnDate, remark: form.value.remark, quantity: form.value.quantity })
       ok++
     } catch (e) { ElMessage.error(`${row.assetNo}：${e.message || '归还失败'}`) }
   }
@@ -106,6 +106,7 @@ loadOptions()
 
     <el-dialog v-model="showConfirm" title="确认归还" width="520px">
       <el-form :model="form" label-width="100px">
+        <el-form-item label="操作人"><el-input v-model="form.handler" /></el-form-item>
         <el-form-item label="归还日期"><el-date-picker v-model="form.returnDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item>
         <el-form-item label="备注"><el-input v-model="form.remark" type="textarea" :rows="2" placeholder="可选填写备注" /></el-form-item>
         <el-form-item label="数量"><el-input-number v-model="form.quantity" :min="1" /></el-form-item>

@@ -214,7 +214,7 @@ function openAction(type) {
   const a = detail.value || {}
   const today = new Date().toISOString().slice(0, 10)
   if (type === 'borrow') actionForm.value = { assetNo: a.assetNo, assetName: a.name, toUser: '', toDept: '', borrowDate: today, remark: '' }
-  else if (type === 'return') actionForm.value = { assetNo: a.assetNo, assetName: a.name, keeper: a.keeper || '', returnDate: today }
+  else if (type === 'return') actionForm.value = { assetNo: a.assetNo, assetName: a.name, keeper: a.keeper || '', handler: '张东', returnDate: today, remark: '' }
   else if (type === 'repair') actionForm.value = { assetId: a.id, assetNo: a.assetNo, assetName: a.name, repairType: '故障维修', repairDate: today, repairMethod: '送修', repairVendor: '', repairDesc: '' }
   else actionForm.value = { assetId: a.id, assetNo: a.assetNo, assetName: a.name, scrapReason: '', assetCondition: '' }
   actionVisible.value = true
@@ -238,7 +238,7 @@ async function submitAction() {
       await operationApi.borrow({ assetId: a.id, toUser: actionForm.value.toUser, toDept: actionForm.value.toDept, applyDate: actionForm.value.borrowDate, remark: actionForm.value.remark })
       ElMessage.success('借用已提交')
     } else if (actionType.value === 'return') {
-      await operationApi.returnAsset({ assetId: a.id, handleDate: actionForm.value.returnDate })
+      await operationApi.returnAsset({ assetId: a.id, handler: actionForm.value.handler || '张东', handleDate: actionForm.value.returnDate, remark: actionForm.value.remark })
       ElMessage.success('归还已提交')
     } else if (actionType.value === 'repair') {
       await operationApi.startRepair(actionForm.value)
@@ -429,7 +429,7 @@ onMounted(() => { loadOptions(); load() })
         <el-form-item label="原值"><el-input-number v-model="form.originalValue" :min="0" :precision="2" style="width: 220px" /></el-form-item>
         <el-form-item label="净值"><el-input-number v-model="form.netValue" :min="0" :precision="2" style="width: 220px" /></el-form-item>
         <el-form-item label="状态"><el-select v-model="form.status" style="width: 220px"><el-option v-for="s in statuses" :key="s.id" :label="s.name" :value="s.name" /></el-select></el-form-item>
-        <el-form-item label="领用人"><el-input v-model="form.keeper" style="width: 220px" /></el-form-item>
+        <el-form-item label="领用人"><el-autocomplete v-model="form.keeper" :fetch-suggestions="queryKeeper" @select="pickKeeper" placeholder="输入姓名搜索" style="width: 220px" /></el-form-item>
         <el-form-item label="部门"><el-input v-model="form.dept" style="width: 220px" /></el-form-item>
         <el-form-item label="存放位置"><el-input v-model="form.location" style="width: 220px" /></el-form-item>
         <el-form-item label="备注"><el-input v-model="form.remark" style="width: 460px" /></el-form-item>
@@ -592,7 +592,9 @@ onMounted(() => { loadOptions(); load() })
             <el-button size="small" type="primary" @click="saveDrawerEdit">保存修改</el-button>
           </template>
           <template v-else>
-            <el-button size="small" @click="openAction('borrow')">资产借用</el-button>
+            <el-tooltip :disabled="detail.status === '在库'" content="仅「在库」资产可借用，已借出不可二次借出" placement="top">
+              <span><el-button size="small" :disabled="detail.status !== '在库'" @click="openAction('borrow')">资产借用</el-button></span>
+            </el-tooltip>
             <el-button size="small" @click="openAction('return')">资产归还</el-button>
             <el-button size="small" @click="openAction('repair')">设备维修</el-button>
             <el-button size="small" @click="openAction('scrap')">资产报废</el-button>
@@ -620,7 +622,9 @@ onMounted(() => { loadOptions(); load() })
         <template v-else-if="actionType === 'return'">
           <el-form-item label="资产编号"><el-input v-model="actionForm.assetNo" readonly /></el-form-item>
           <el-form-item label="当前借用人"><el-input v-model="actionForm.keeper" readonly /></el-form-item>
+          <el-form-item label="操作人"><el-input v-model="actionForm.handler" /></el-form-item>
           <el-form-item label="归还日期"><el-date-picker v-model="actionForm.returnDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item>
+          <el-form-item label="备注"><el-input v-model="actionForm.remark" type="textarea" :rows="2" /></el-form-item>
         </template>
         <template v-else-if="actionType === 'repair'">
           <el-form-item label="维修类型"><el-select v-model="actionForm.repairType" style="width: 100%"><el-option v-for="t in ['日常维修','故障维修','预防性维修','大修']" :key="t" :label="t" :value="t" /></el-select></el-form-item>

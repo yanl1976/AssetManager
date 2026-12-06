@@ -160,7 +160,8 @@ public class AssetService {
         tx.setFromOrg(asset.getOrgId());
         tx.setFromUser(asset.getKeeper());
         tx.setFromDept(asset.getDept());
-        tx.setHandler(operator());
+        tx.setHandler(request.getHandler() != null && !request.getHandler().isBlank()
+                ? request.getHandler().trim() : operator());
         tx.setHandleDate(pending ? null : (request.getHandleDate() == null ? LocalDate.now() : request.getHandleDate()));
         tx.setRemark(request.getRemark());
         transactionMapper.insert(tx);

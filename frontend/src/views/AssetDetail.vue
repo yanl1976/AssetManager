@@ -53,7 +53,7 @@ function openBorrow() {
   borrowVisible.value = true
 }
 function openReturn() {
-  returnForm.value = { assetNo: asset.value.assetNo, assetName: asset.value.name, keeper: asset.value.keeper || '', returnDate: new Date().toISOString().slice(0, 10) }
+  returnForm.value = { assetNo: asset.value.assetNo, assetName: asset.value.name, keeper: asset.value.keeper || '', handler: '张东', returnDate: new Date().toISOString().slice(0, 10), remark: '' }
   returnVisible.value = true
 }
 function openScrap() {
@@ -98,7 +98,7 @@ async function doBorrow() {
 }
 async function doReturn() {
   try {
-    await operationApi.returnAsset({ assetId: asset.value.id, handleDate: returnForm.value.returnDate })
+    await operationApi.returnAsset({ assetId: asset.value.id, handler: returnForm.value.handler || '张东', handleDate: returnForm.value.returnDate, remark: returnForm.value.remark })
     ElMessage.success('归还已提交'); returnVisible.value = false; load()
   } catch (e) { ElMessage.error(e.message || '归还失败') }
 }
@@ -242,7 +242,9 @@ onMounted(load)
         <el-form-item label="资产编号"><el-input v-model="returnForm.assetNo" readonly /></el-form-item>
         <el-form-item label="资产名称"><el-input v-model="returnForm.assetName" readonly /></el-form-item>
         <el-form-item label="当前借用人"><el-input v-model="returnForm.keeper" readonly /></el-form-item>
+        <el-form-item label="操作人"><el-input v-model="returnForm.handler" /></el-form-item>
         <el-form-item label="归还日期"><el-date-picker v-model="returnForm.returnDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item>
+        <el-form-item label="备注"><el-input v-model="returnForm.remark" type="textarea" :rows="2" /></el-form-item>
       </el-form>
       <template #footer><el-button @click="returnVisible = false">取消</el-button><el-button type="primary" @click="doReturn">确认归还</el-button></template>
     </el-dialog>
