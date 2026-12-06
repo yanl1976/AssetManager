@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { assetApi, genericApi, operationApi, organizationApi } from '../api'
+import { assetApi, genericApi, operationApi, organizationApi, publicApi } from '../api'
 import { useUserStore } from '../store/user'
 
 const router = useRouter()
@@ -19,7 +19,14 @@ const editing = ref(false)
 const form = ref({})
 const detailVisible = ref(false)
 const detail = ref(null)
+const detailLoading = ref(false)
+const detailTab = ref('basic')
 const transactions = ref([])
+const repairs = ref([])
+const personResults = ref([])
+const actionVisible = ref(false)
+const actionType = ref('borrow')
+const actionForm = ref({})
 const uploadHeaders = computed(() => ({ Authorization: `Bearer ${localStorage.getItem('am_token') || ''}` }))
 const statuses = ref([])
 const organizations = ref([])
@@ -140,8 +147,73 @@ async function remove(row) {
   load()
 }
 
-async function openDetail(row) {
-  router.push(`/assets/view/${row.id}`)
+function openDetail(row) {
+  detail.value = { ...row }
+  detailTab.value = 'basic'
+  detailVisible.value = true
+  loadDetail()
+}
+
+async function loadDetail() {
+  if (!detail.value?.id) return
+  detailLoading.value = true
+  try { detail.value = await assetApi.get(detail.value.id) } catch { /* 请求层已提示 */ }
+  try { transactions.value = await operationApi.transactions({ assetId: detail.value.id }) } catch { transactions.value = [] }
+  try { repairs.value = await operationApi.repairs({ assetId: detail.value.id }) } catch { repairs.value = [] }
+  detailLoading.value = false
+}
+
+function detailStep(delta) {
+  const list = pageData.value.records || []
+  const index = list.findIndex(x => String(x.id) === String(detail.value?.id))
+  const target = list[index + delta]
+  if (target) openDetail(target)
+}
+
+function openAction(type) {
+  actionType.value = type
+  personResults.value = []
+  const a = detail.value || {}
+  const today = new Date().toISOString().slice(0, 10)
+  if (type === 'borrow') actionForm.value = { assetNo: a.assetNo, assetName: a.name, toUser: '', toDept: '', borrowDate: today, remark: '' }
+  else if (type === 'return') actionForm.value = { assetNo: a.assetNo, assetName: a.name, keeper: a.keeper || '', returnDate: today }
+  else if (type === 'repair') actionForm.value = { assetId: a.id, assetNo: a.assetNo, assetName: a.name, repairType: '故障维修', repairDate: today, repairMethod: '送修', repairVendor: '', repairDesc: '' }
+  else actionForm.value = { assetId: a.id, assetNo: a.assetNo, assetName: a.name, scrapReason: '', assetCondition: '' }
+  actionVisible.value = true
+}
+
+async function searchPerson(kw) {
+  if (!kw) { personResults.value = []; return }
+  try { personResults.value = (await publicApi.search(kw)).persons || [] } catch { personResults.value = [] }
+}
+function pickPerson(person) {
+  actionForm.value.toUser = person.name
+  actionForm.value.toDept = person.dept || person.orgName || ''
+  personResults.value = []
+}
+
+async function submitAction() {
+  const a = detail.value
+  try {
+    if (actionType.value === 'borrow') {
+      if (!actionForm.value.toUser) { ElMessage.warning('请输入借用人'); return }
+      await operationApi.borrow({ assetId: a.id, toUser: actionForm.value.toUser, toDept: actionForm.value.toDept, applyDate: actionForm.value.borrowDate, remark: actionForm.value.remark })
+      ElMessage.success('借用已提交')
+    } else if (actionType.value === 'return') {
+      await operationApi.returnAsset({ assetId: a.id, handleDate: actionForm.value.returnDate })
+      ElMessage.success('归还已提交')
+    } else if (actionType.value === 'repair') {
+      await operationApi.startRepair(actionForm.value)
+      ElMessage.success('送修登记已提交')
+    } else {
+      if (!actionForm.value.scrapReason || !actionForm.value.assetCondition) { ElMessage.warning('报废原因与设备状况必填'); return }
+      await operationApi.applyScrap({ ...actionForm.value, applicant: userStore.profile?.name || '', applyDate: new Date().toISOString().slice(0, 10) })
+      ElMessage.success('报废申请已提交')
+    }
+    actionVisible.value = false
+    await loadDetail()
+    load()
+  } catch (e) { ElMessage.error(e.message || '操作失败') }
 }
 
 function openTransfer(row) {
@@ -189,12 +261,42 @@ function onImport(response) {
   }
 }
 
-function categoryName(id) { return categories.value.find(c => c.id === id)?.name || '-' }
-function orgName(id) { return organizations.value.find(o => o.id === id)?.name || '-' }
-function statusType(s) {
-  return { '在库': 'success', '已借出': 'warning', '在用': 'warning', '已报废': 'info', '维修中': 'danger' }[s] || 'info'
+function categoryName(id) { return categories.value.find(c => String(c.id) === String(id))?.name || '-' }
+function orgName(id) { return organizations.value.find(o => String(o.id) === String(id))?.name || '-' }
+const isManager = computed(() => ['admin', 'device_manager'].includes(userStore.profile?.role))
+const detailIndex = computed(() => (pageData.value.records || []).findIndex(x => String(x.id) === String(detail.value?.id)))
+const detailBorrowDate = computed(() => {
+  const keeper = detail.value?.keeper || ''
+  const matches = transactions.value.filter(t => ['借用', '转让', '维修领用'].includes(t.transactionType)
+    && (String(t.toUser || '').includes(keeper) || String(t.fromUser || '').includes(keeper)))
+  const latest = matches.sort((a, b) => String(b.handleDate || b.applyDate || '').localeCompare(String(a.handleDate || a.applyDate || '')))[0]
+  return latest?.handleDate || latest?.applyDate || detail.value?.registerDate || '-'
+})
+const actionTitle = computed(() => ({ borrow: '资产借用', return: '资产归还', repair: '设备维修', scrap: '资产报废' }[actionType.value] || '资产操作'))
+
+function statusStyle(status) {
+  const configured = statuses.value.find(s => s.name === status)
+  if (configured?.colorBg) return { backgroundColor: configured.colorBg, color: configured.colorText || '#fff' }
+  const fallback = {
+    '在库': ['#cce5ff', '#004085'], '已借出': ['#d4edda', '#155724'], '在用': ['#d4edda', '#155724'],
+    '维修中': ['#ffc107', '#000000'], '已报废': ['#dc3545', '#ffffff'], '已处置': ['#6c757d', '#ffffff'],
+  }[status] || ['#e2e6ea', '#333333']
+  return { backgroundColor: fallback[0], color: fallback[1] }
 }
 function canTransfer(row) { return row.keeper && ['已借出', '在用'].includes(row.status) }
+function personOf(tx) {
+  const t = tx.transactionType
+  if (['借用', '转让', '维修领用'].includes(t)) return tx.toUser || '-'
+  if (['归还', '送修', '维修'].includes(t)) return tx.fromUser || '-'
+  return tx.toUser || tx.fromUser || '-'
+}
+function deptOf(tx) {
+  const t = tx.transactionType
+  return (['借用', '转让', '维修领用'].includes(t) ? tx.toDept : tx.fromDept) || '-'
+}
+function typeTag(t) {
+  return { '借用': 'primary', '归还': 'success', '转让': 'warning', '报废': 'danger', '送修': 'warning', '维修': 'info', '维修入库': 'success' }[t] || 'info'
+}
 
 onMounted(() => { loadOptions(); load() })
 </script>
@@ -246,7 +348,7 @@ onMounted(() => { loadOptions(); load() })
           <el-table-column prop="model" label="型号" min-width="110" />
           <el-table-column prop="keeper" label="领用人" min-width="100" />
           <el-table-column label="原值" width="110"><template #default="{ row }">¥{{ Number(row.originalValue || 0).toFixed(2) }}</template></el-table-column>
-          <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="statusType(row.status)" effect="dark">{{ row.status || '-' }}</el-tag></template></el-table-column>
+          <el-table-column label="状态" width="100"><template #default="{ row }"><span class="ledger-status" :style="statusStyle(row.status)">{{ row.status || '-' }}</span></template></el-table-column>
           <el-table-column label="操作" width="300" fixed="right">
             <template #default="{ row }">
               <el-button size="small" type="info" @click="openDetail(row)">查看</el-button>
@@ -308,6 +410,154 @@ onMounted(() => { loadOptions(); load() })
       </el-form>
       <template #footer><el-button @click="transferVisible = false">取消</el-button><el-button type="primary" @click="submitTransfer">提交转让</el-button></template>
     </el-dialog>
+
+    <el-drawer v-model="detailVisible" size="min(1100px, 92vw)" :with-header="false">
+      <div v-if="detail" class="detail-drawer">
+        <div class="drawer-head">
+          <div>
+            <div class="drawer-title">📋 {{ detail.name || '资产详情' }}</div>
+            <div class="drawer-sub">
+              <code>{{ detail.assetNo }}</code>
+              <span class="ledger-status" :style="statusStyle(detail.status)">{{ detail.status || '-' }}</span>
+            </div>
+          </div>
+          <div class="drawer-head-actions">
+            <el-button v-if="detailIndex > 0" size="small" @click="detailStep(-1)">⬆️ 上一条</el-button>
+            <el-button v-if="detailIndex >= 0 && detailIndex < pageData.records.length - 1" size="small" @click="detailStep(1)">⬇️ 下一条</el-button>
+            <el-button v-if="isManager" size="small" type="warning" @click="detailVisible = false; openEdit(detail)">编辑</el-button>
+            <el-button size="small" @click="detailVisible = false">关闭</el-button>
+          </div>
+        </div>
+
+        <div class="drawer-body">
+          <el-skeleton v-if="detailLoading" :rows="8" animated />
+          <el-tabs v-else v-model="detailTab">
+            <el-tab-pane label="基本信息" name="basic">
+              <el-descriptions :column="2" border size="small">
+                <el-descriptions-item label="资产编号"><code>{{ detail.assetNo }}</code></el-descriptions-item>
+                <el-descriptions-item label="资产名称"><strong>{{ detail.name || '-' }}</strong></el-descriptions-item>
+                <el-descriptions-item label="设备分类">{{ categoryName(detail.categoryId) }}</el-descriptions-item>
+                <el-descriptions-item label="所属组织">{{ orgName(detail.orgId) }}</el-descriptions-item>
+                <el-descriptions-item label="固定资产编号">{{ detail.fixedAssetNumber || '-' }}</el-descriptions-item>
+                <el-descriptions-item label="入账日期">{{ detail.registerDate || '-' }}</el-descriptions-item>
+                <el-descriptions-item label="采购批次">{{ detail.batchNumber || '-' }}</el-descriptions-item>
+                <el-descriptions-item label="保修截止">{{ detail.warrantyEndDate || '-' }}</el-descriptions-item>
+                <el-descriptions-item label="品牌">{{ detail.brand || '-' }}</el-descriptions-item>
+                <el-descriptions-item label="型号">{{ detail.model || '-' }}</el-descriptions-item>
+                <el-descriptions-item label="规格">{{ detail.spec || '-' }}</el-descriptions-item>
+                <el-descriptions-item label="序列号">{{ detail.serialNo || '-' }}</el-descriptions-item>
+                <el-descriptions-item label="配置参数" :span="2">{{ detail.configParams || '-' }}</el-descriptions-item>
+                <el-descriptions-item label="辅助配件" :span="2">{{ detail.accessories || '-' }}</el-descriptions-item>
+                <el-descriptions-item label="备注" :span="2">{{ detail.remark || '-' }}</el-descriptions-item>
+              </el-descriptions>
+            </el-tab-pane>
+
+            <el-tab-pane label="使用与财务" name="usage">
+              <div class="drawer-section-title">👤 使用信息</div>
+              <el-descriptions :column="2" border size="small">
+                <el-descriptions-item label="状态"><span class="ledger-status" :style="statusStyle(detail.status)">{{ detail.status || '-' }}</span></el-descriptions-item>
+                <el-descriptions-item label="使用人">{{ detail.keeper || '-' }}</el-descriptions-item>
+                <el-descriptions-item label="领用日期">{{ detailBorrowDate }}</el-descriptions-item>
+                <el-descriptions-item label="使用部门">{{ detail.dept || '-' }}</el-descriptions-item>
+                <el-descriptions-item label="存放位置">{{ detail.location || '-' }}</el-descriptions-item>
+                <el-descriptions-item label="辅助配件">{{ detail.accessories || '-' }}</el-descriptions-item>
+              </el-descriptions>
+              <div class="drawer-section-title">💰 财务信息</div>
+              <el-descriptions :column="2" border size="small">
+                <el-descriptions-item label="采购金额">¥{{ Number(detail.purchasePrice || 0).toFixed(2) }}</el-descriptions-item>
+                <el-descriptions-item label="原值">¥{{ Number(detail.originalValue || 0).toFixed(2) }}</el-descriptions-item>
+                <el-descriptions-item label="残值">¥{{ Number(detail.residualValue || 0).toFixed(2) }}</el-descriptions-item>
+                <el-descriptions-item label="净值">¥{{ Number(detail.netValue || 0).toFixed(2) }}</el-descriptions-item>
+                <el-descriptions-item label="已折旧">¥{{ Number(detail.currentDepreciation || 0).toFixed(2) }}</el-descriptions-item>
+                <el-descriptions-item label="折旧方法">{{ detail.depreciationMethod || '平均年限法' }}</el-descriptions-item>
+                <el-descriptions-item label="折旧月数">{{ detail.depreciationMonths || 0 }} 个月</el-descriptions-item>
+              </el-descriptions>
+              <template v-if="detail.isTool === 1">
+                <div class="drawer-section-title">🔧 工具信息</div>
+                <el-descriptions :column="2" border size="small">
+                  <el-descriptions-item label="使用次数">{{ detail.toolUsageCount ?? '-' }}</el-descriptions-item>
+                  <el-descriptions-item label="最近维护">{{ detail.toolLastMaintain || '-' }}</el-descriptions-item>
+                  <el-descriptions-item label="磨损等级">{{ detail.wearLevel || '-' }}</el-descriptions-item>
+                  <el-descriptions-item label="维护周期">{{ detail.toolMaintenanceCycle ?? '-' }} 天</el-descriptions-item>
+                </el-descriptions>
+              </template>
+            </el-tab-pane>
+
+            <el-tab-pane label="变动与维修" name="history">
+              <div class="drawer-section-title">📜 变动记录</div>
+              <div v-if="!transactions.length" class="am-empty">暂无变动记录</div>
+              <el-table v-else :data="transactions" stripe border size="small">
+                <el-table-column label="日期" width="110"><template #default="{ row }">{{ row.handleDate || row.applyDate || '-' }}</template></el-table-column>
+                <el-table-column label="类型" width="90"><template #default="{ row }"><el-tag :type="typeTag(row.transactionType)" effect="dark" size="small">{{ row.transactionType }}</el-tag></template></el-table-column>
+                <el-table-column prop="fromStatus" label="原状态" width="90" />
+                <el-table-column prop="toStatus" label="新状态" width="90" />
+                <el-table-column label="相关人员" min-width="110"><template #default="{ row }">{{ personOf(row) }}</template></el-table-column>
+                <el-table-column label="所在部门" min-width="110"><template #default="{ row }">{{ deptOf(row) }}</template></el-table-column>
+                <el-table-column prop="handler" label="操作人" width="100" />
+                <el-table-column prop="remark" label="备注" min-width="140" />
+              </el-table>
+              <div class="drawer-section-title">🔧 维修记录</div>
+              <div v-if="!repairs.length" class="am-empty">暂无维修记录</div>
+              <el-table v-else :data="repairs" stripe border size="small">
+                <el-table-column prop="repairDate" label="维修日期" width="120" />
+                <el-table-column prop="repairType" label="维修类型" width="110" />
+                <el-table-column prop="repairCost" label="维修费用" width="100" />
+                <el-table-column prop="repairDesc" label="维修描述" min-width="180" />
+                <el-table-column prop="handler" label="操作人" width="100" />
+              </el-table>
+            </el-tab-pane>
+          </el-tabs>
+        </div>
+
+        <div class="drawer-footer">
+          <el-button size="small" @click="openAction('borrow')">资产借用</el-button>
+          <el-button size="small" @click="openAction('return')">资产归还</el-button>
+          <el-button size="small" @click="openAction('repair')">设备维修</el-button>
+          <el-button size="small" @click="openAction('scrap')">资产报废</el-button>
+          <el-button v-if="canTransfer(detail)" v-perm="'asset_edit'" size="small" type="primary" @click="detailVisible = false; openTransfer(detail)">转让</el-button>
+        </div>
+      </div>
+    </el-drawer>
+
+    <el-dialog v-model="actionVisible" :title="actionTitle" width="560px">
+      <el-form :model="actionForm" label-width="100px">
+        <template v-if="actionType === 'borrow'">
+          <el-form-item label="资产编号"><el-input v-model="actionForm.assetNo" readonly /></el-form-item>
+          <el-form-item label="资产名称"><el-input v-model="actionForm.assetName" readonly /></el-form-item>
+          <el-form-item label="借用人 *">
+            <el-input v-model="actionForm.toUser" placeholder="输入姓名搜索..." @input="searchPerson" />
+            <div v-if="personResults.length" class="search-dropdown">
+              <div v-for="p in personResults" :key="p.name" @click="pickPerson(p)">{{ p.name }} {{ p.dept || p.orgName || '' }}</div>
+            </div>
+          </el-form-item>
+          <el-form-item label="所属部门"><el-input v-model="actionForm.toDept" /></el-form-item>
+          <el-form-item label="借用日期"><el-date-picker v-model="actionForm.borrowDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item>
+          <el-form-item label="备注"><el-input v-model="actionForm.remark" /></el-form-item>
+        </template>
+        <template v-else-if="actionType === 'return'">
+          <el-form-item label="资产编号"><el-input v-model="actionForm.assetNo" readonly /></el-form-item>
+          <el-form-item label="当前借用人"><el-input v-model="actionForm.keeper" readonly /></el-form-item>
+          <el-form-item label="归还日期"><el-date-picker v-model="actionForm.returnDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item>
+        </template>
+        <template v-else-if="actionType === 'repair'">
+          <el-form-item label="维修类型"><el-select v-model="actionForm.repairType" style="width: 100%"><el-option v-for="t in ['日常维修','故障维修','预防性维修','大修']" :key="t" :label="t" :value="t" /></el-select></el-form-item>
+          <el-form-item label="送修日期"><el-date-picker v-model="actionForm.repairDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item>
+          <el-form-item label="送修方式"><el-select v-model="actionForm.repairMethod" style="width: 100%"><el-option label="送修" value="送修" /><el-option label="维修商自取" value="维修商自取" /></el-select></el-form-item>
+          <el-form-item label="维修商"><el-input v-model="actionForm.repairVendor" /></el-form-item>
+          <el-form-item label="故障描述"><el-input v-model="actionForm.repairDesc" type="textarea" :rows="3" /></el-form-item>
+        </template>
+        <template v-else>
+          <el-form-item label="资产编号"><el-input v-model="actionForm.assetNo" readonly /></el-form-item>
+          <el-form-item label="报废原因 *"><el-input v-model="actionForm.scrapReason" type="textarea" :rows="3" /></el-form-item>
+          <el-form-item label="设备状况 *">
+            <el-select v-model="actionForm.assetCondition" style="width: 100%">
+              <el-option v-for="c in ['轻微磨损-仍可正常使用','中度磨损-需要维修','严重磨损-无法正常使用','完全报废-无法修复','损坏-因事故/故障损坏','过时-已淘汰无法使用']" :key="c" :label="c" :value="c" />
+            </el-select>
+          </el-form-item>
+        </template>
+      </el-form>
+      <template #footer><el-button @click="actionVisible = false">取消</el-button><el-button type="primary" @click="submitAction">提交</el-button></template>
+    </el-dialog>
   </div>
 </template>
 
@@ -319,4 +569,17 @@ onMounted(() => { loadOptions(); load() })
 .quick-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--am-line); }
 .am-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 12px; }
 .am-quick-links { display: flex; gap: 10px; margin-top: 14px; }
+.ledger-status { display: inline-block; padding: 3px 10px; border-radius: 10px; font-size: 12px; line-height: 18px; white-space: nowrap; }
+.detail-drawer { height: 100%; display: flex; flex-direction: column; }
+.drawer-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--am-line); }
+.drawer-title { font-size: 18px; font-weight: 700; }
+.drawer-sub { display: flex; align-items: center; gap: 10px; margin-top: 6px; color: var(--am-muted); }
+.drawer-head-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.drawer-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px; }
+.drawer-section-title { font-size: 14px; font-weight: 700; margin: 14px 0 8px; }
+.drawer-section-title:first-child { margin-top: 0; }
+.drawer-footer { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 20px; border-top: 1px solid var(--am-line); background: var(--am-card); }
+.search-dropdown { border: 1px solid var(--am-line); border-radius: 4px; max-height: 150px; overflow: auto; background: var(--am-card); }
+.search-dropdown div { padding: 5px 10px; cursor: pointer; }
+.search-dropdown div:hover { background: var(--am-bg); }
 </style>
