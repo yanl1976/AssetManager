@@ -174,18 +174,23 @@ def verify_api(env):
         with urllib.request.urlopen(req, timeout=20) as resp:
             return json.loads(resp.read().decode("utf-8"))
 
-    try:
-        login = request_json("/auth/login", "POST", {
-            "username": "admin",
-            "password": env["ASSET_ADMIN_PASSWORD"],
-        })
-        version = request_json("/system/version", token=login["data"]["token"])
-        print("--- API VERIFY ---")
-        print(f"login={login.get('code')} version={version.get('code')} data={version.get('data')}")
-        return 0 if login.get("code") == 0 and version.get("code") == 0 else 1
-    except Exception as exc:
-        print(f"API VERIFY FAILED: {exc}")
-        return 1
+    for attempt in range(1, 7):
+        try:
+            login = request_json("/auth/login", "POST", {
+                "username": "admin",
+                "password": env["ASSET_ADMIN_PASSWORD"],
+            })
+            version = request_json("/system/version", token=login["data"]["token"])
+            print("--- API VERIFY ---")
+            print(f"login={login.get('code')} version={version.get('code')} data={version.get('data')}")
+            return 0 if login.get("code") == 0 and version.get("code") == 0 else 1
+        except Exception as exc:
+            if attempt == 6:
+                print(f"API VERIFY FAILED: {exc}")
+                return 1
+            print(f"API VERIFY attempt {attempt} failed, retrying in 5s: {exc}")
+            time.sleep(5)
+    return 1
 
 
 def main():
