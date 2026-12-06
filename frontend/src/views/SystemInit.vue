@@ -24,7 +24,7 @@ async function submit() {
   if (!isAdmin.value) { ElMessage.error('仅管理员可执行初始化'); return }
   if (!password.value) { ElMessage.warning('请输入管理员密码'); return }
   if (!items.value.length) { ElMessage.warning('请选择初始化项目'); return }
-  await ElMessageBox.confirm('此操作将删除所选业务数据且不可恢复，确认继续？', '危险操作', { type: 'warning' })
+  await ElMessageBox.confirm('此操作将清空所选业务数据（变动记录将作废保留，其余不可恢复），确认继续？', '危险操作', { type: 'warning' })
   try {
     const result = await systemApi.systemInit({ password: password.value, items: items.value })
     ElMessage.success(`已初始化：${(result.cleared || []).join('、')}`)

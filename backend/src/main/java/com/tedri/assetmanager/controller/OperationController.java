@@ -91,9 +91,8 @@ public class OperationController {
 
     @PostMapping("/approvals/review")
     @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('PERM_asset_borrow','PERM_asset_return','PERM_asset_scrap','PERM_tool_exchange')")
-    public Result<Void> reviewApproval(@RequestBody Requests.ApprovalReviewRequest request) {
-        operationService.reviewApproval(request);
-        return Result.ok();
+    public Result<String> reviewApproval(@RequestBody Requests.ApprovalReviewRequest request) {
+        return Result.ok(operationService.reviewApproval(request));
     }
 
     @GetMapping("/transactions")
@@ -147,7 +146,7 @@ public class OperationController {
     @DeleteMapping("/transactions")
     @PreAuthorize("hasRole('ADMIN')")
     public Result<Void> clearTransactions() {
-        transactionMapper.delete(new LambdaQueryWrapper<>());
+        operationService.voidAllTransactions();
         return Result.ok();
     }
 

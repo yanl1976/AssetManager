@@ -74,7 +74,7 @@ async function removeStatus(row) {
 async function doInit() {
   if (!isAdmin.value) { ElMessage.error('仅管理员可执行初始化'); return }
   if (!initForm.value.password) { ElMessage.warning('请输入管理员密码'); return }
-  await ElMessageBox.confirm('初始化将清空所选业务数据且不可恢复，确认继续？', '警告', { type: 'warning' })
+  await ElMessageBox.confirm('初始化将清空所选业务数据（变动记录将作废保留，其余不可恢复），确认继续？', '警告', { type: 'warning' })
   try {
     await systemApi.systemInit(initForm.value)
     ElMessage.success('初始化完成'); initVisible.value = false; load()
@@ -150,7 +150,7 @@ onMounted(() => { load(); if (route.meta.tab) tab.value = route.meta.tab })
     </el-dialog>
 
     <el-dialog v-model="initVisible" title="系统初始化" width="560px">
-      <div class="am-error">仅管理员可执行；必须输入当前管理员密码确认。此操作不可恢复。</div>
+      <div class="am-error">仅管理员可执行；必须输入当前管理员密码确认。变动记录将作废保留，其余数据不可恢复。</div>
       <el-checkbox-group v-model="initForm.items">
         <el-checkbox v-for="i in initItems" :key="i.value" :value="i.value" style="display: block; margin: 6px 0">{{ i.label }}</el-checkbox>
       </el-checkbox-group>

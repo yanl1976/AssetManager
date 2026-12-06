@@ -20,6 +20,7 @@ import com.tedri.assetmanager.mapper.SystemLogMapper;
 import com.tedri.assetmanager.mapper.SystemSettingMapper;
 import com.tedri.assetmanager.security.SecurityUtils;
 import com.tedri.assetmanager.service.BackupService;
+import com.tedri.assetmanager.service.OperationService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -53,13 +54,14 @@ public class SystemController {
     private final SystemSettingMapper settingMapper;
     private final PasswordEncoder passwordEncoder;
     private final BackupService backupService;
+    private final OperationService operationService;
     private final JdbcTemplate jdbcTemplate;
     private final AppProperties properties;
 
     public SystemController(SysUserMapper userMapper, SysRoleMapper roleMapper, SystemLogMapper logMapper,
                             SystemConfigMapper configMapper, SystemSettingMapper settingMapper,
                             PasswordEncoder passwordEncoder, BackupService backupService,
-                            JdbcTemplate jdbcTemplate, AppProperties properties) {
+                            OperationService operationService, JdbcTemplate jdbcTemplate, AppProperties properties) {
         this.userMapper = userMapper;
         this.roleMapper = roleMapper;
         this.logMapper = logMapper;
@@ -67,6 +69,7 @@ public class SystemController {
         this.settingMapper = settingMapper;
         this.passwordEncoder = passwordEncoder;
         this.backupService = backupService;
+        this.operationService = operationService;
         this.jdbcTemplate = jdbcTemplate;
         this.properties = properties;
     }
@@ -95,7 +98,11 @@ public class SystemController {
         for (String item : items) {
             String table = allowed.get(item);
             if (table == null) continue;
-            jdbcTemplate.update("DELETE FROM " + table);
+            if ("asset_transaction".equals(table)) {
+                operationService.voidAllTransactions();
+            } else {
+                jdbcTemplate.update("DELETE FROM " + table);
+            }
             cleared.add(item);
         }
         Map<String, Object> data = new LinkedHashMap<>();

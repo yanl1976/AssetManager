@@ -106,6 +106,7 @@ public class OperationService {
             item.setApplicant(tx.getToUser() != null ? tx.getToUser() : tx.getFromUser());
             item.setResult("approved".equals(tx.getApprovalStatus()) ? "已通过" : "已拒绝");
             item.setReviewer(tx.getApprover());
+            item.setSummary(tx.getApprovalRemark());
             item.setApprovalDate(tx.getApprovalDate());
             item.setAssetId(tx.getAssetId());
             fillAssetInfo(item, tx.getAssetId());
@@ -174,17 +175,41 @@ public class OperationService {
         item.setAssetName(asset.getName());
     }
 
-    /** 管理员删除审批记录：按 id 依次尝试流水、报废申请、以旧换新。 */
+    /** 管理员删除审批记录：变动流水作废留痕（不物理删除、不回滚资产）；报废/以旧换新仍逻辑删除。 */
+    @Transactional(rollbackFor = Exception.class)
     public boolean deleteApproval(Long id) {
-        if (transactionMapper.deleteById(id) > 0) return true;
+        AssetTransaction tx = transactionMapper.selectById(id);
+        if (tx != null) {
+            voidTransaction(tx, "管理员删除审批记录");
+            return true;
+        }
         if (scrapMapper.deleteById(id) > 0) return true;
         return exchangeMapper.deleteById(id) > 0;
     }
 
+    /** 清空变动记录：全部作废留痕，保留原内容与资产当前状态，不物理删除。 */
     @Transactional(rollbackFor = Exception.class)
-    public void reviewApproval(Requests.ApprovalReviewRequest request) {
+    public void voidAllTransactions() {
+        for (AssetTransaction tx : transactionMapper.selectList(new LambdaQueryWrapper<AssetTransaction>())) {
+            voidTransaction(tx, "管理员清空变动记录");
+        }
+    }
+
+    /** 作废单条流水：status=void + deleted=1（物理行保留），审批意见追加留痕。 */
+    private void voidTransaction(AssetTransaction tx, String reason) {
+        String trace = reason + "，流水作废（原内容保留，资产状态不回滚）；操作人：" + operator()
+                + "；日期：" + LocalDate.now();
+        String prev = tx.getApprovalRemark();
+        tx.setApprovalRemark((prev == null || prev.isBlank() ? "" : prev + "；") + trace);
+        tx.setStatus("void");
+        tx.setDeleted(1);
+        transactionMapper.updateById(tx);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public String reviewApproval(Requests.ApprovalReviewRequest request) {
         if ("transaction".equals(request.getType())) {
-            assetService.reviewTransaction(request);
+            return assetService.reviewTransaction(request);
         } else if ("scrap".equals(request.getType())) {
             Requests.ScrapReviewRequest review = new Requests.ScrapReviewRequest();
             review.setId(request.getId());
@@ -207,6 +232,7 @@ public class OperationService {
         } else {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "不支持的审批类型：" + request.getType());
         }
+        return null;
     }
 
     public List<AssetRepair> repairs(Long assetId) {

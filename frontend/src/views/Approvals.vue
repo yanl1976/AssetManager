@@ -43,8 +43,9 @@ function openReview(row, ok) {
 
 async function submitReview() {
   try {
-    await operationApi.reviewApproval(reviewForm.value)
-    ElMessage.success('审批已提交')
+    const notice = await operationApi.reviewApproval(reviewForm.value)
+    if (notice) ElMessage.warning(notice)
+    else ElMessage.success('审批已提交')
     reviewVisible.value = false
     await load()
   } catch (e) {
@@ -54,9 +55,9 @@ async function submitReview() {
 
 async function removeApproval(row) {
   try {
-    await ElMessageBox.confirm(`确认删除该审批记录？此操作不可恢复`, '提示', { type: 'warning' })
+    await ElMessageBox.confirm('确认作废该审批记录？原流水将保留并标记作废，资产状态不回滚。', '提示', { type: 'warning' })
     await operationApi.deleteApproval(row.id)
-    ElMessage.success('删除成功')
+    ElMessage.success('已作废')
     await load()
   } catch (e) {
     if (e && e !== 'cancel') ElMessage.error(e.message || '删除失败')
@@ -101,7 +102,7 @@ onMounted(load)
                 <template #default="{ row }">
                   <el-button v-perm="['asset_borrow','asset_return','asset_scrap','tool_exchange']" link type="success" @click="openReview(row, true)">通过</el-button>
                   <el-button v-perm="['asset_borrow','asset_return','asset_scrap','tool_exchange']" link type="danger" @click="openReview(row, false)">驳回</el-button>
-                  <el-button v-if="userStore.profile?.role === 'admin'" link type="warning" @click="removeApproval(row)">删除</el-button>
+                  <el-button v-if="userStore.profile?.role === 'admin'" link type="warning" @click="removeApproval(row)">作废</el-button>
                 </template>
               </el-table-column>
             </el-table>
@@ -123,8 +124,9 @@ onMounted(load)
               <el-table-column label="审批结果" width="100">
                 <template #default="{ row }"><el-tag :type="resultTag(row.result)">{{ row.result || '-' }}</el-tag></template>
               </el-table-column>
+              <el-table-column prop="summary" label="审批意见" min-width="220" show-overflow-tooltip />
               <el-table-column v-if="userStore.profile?.role === 'admin'" label="操作" width="80" fixed="right">
-                <template #default="{ row }"><el-button link type="warning" @click="removeApproval(row)">删除</el-button></template>
+                <template #default="{ row }"><el-button link type="warning" @click="removeApproval(row)">作废</el-button></template>
               </el-table-column>
             </el-table>
           </div>

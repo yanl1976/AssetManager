@@ -30,10 +30,10 @@ function exportCsv() {
 }
 
 async function clearAll() {
-  await ElMessageBox.confirm('确认清空全部变动记录？', '危险操作', { type: 'warning' })
+  await ElMessageBox.confirm('确认作废全部变动记录？原记录将保留但不再显示，资产状态不受影响。', '危险操作', { type: 'warning' })
   try {
     await operationApi.clearTransactions()
-    ElMessage.success('已清空')
+    ElMessage.success('已作废')
     load()
   } catch (error) { ElMessage.error(error.message || '清空失败') }
 }
@@ -50,7 +50,7 @@ onMounted(load)
         <el-button @click="keyword = ''; load()">清除</el-button>
         <div class="spacer"></div>
         <el-button @click="exportCsv">导出 CSV</el-button>
-        <el-button v-perm="'asset_edit'" type="danger" @click="clearAll">清空记录</el-button>
+        <el-button v-perm="'asset_edit'" type="danger" @click="clearAll">作废记录</el-button>
       </div>
       <div v-if="loading" class="am-card"><el-skeleton :rows="5" animated /></div>
       <div v-else-if="!rows.length" class="am-empty">暂无变动记录</div>

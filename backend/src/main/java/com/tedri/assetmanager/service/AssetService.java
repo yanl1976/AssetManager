@@ -224,7 +224,7 @@ public class AssetService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public void reviewTransaction(Requests.ApprovalReviewRequest request) {
+    public String reviewTransaction(Requests.ApprovalReviewRequest request) {
         AssetTransaction tx = transactionMapper.selectById(request.getId());
         if (tx == null) throw new BusinessException(ErrorCode.NOT_FOUND, "审批流水不存在");
         requireScoped(tx.getAssetId());
@@ -232,14 +232,30 @@ public class AssetService {
             throw new BusinessException(ErrorCode.CONFLICT, "该流水已审批");
         }
         boolean approved = Boolean.TRUE.equals(request.getApproved());
+        String driftRemark = null;
+        if (approved) {
+            Asset asset = require(tx.getAssetId());
+            String expected = tx.getFromStatus();
+            String current = asset.getStatus();
+            if (expected != null && !expected.equals(current)) {
+                approved = false;
+                driftRemark = "自动拒绝：资产当前状态「" + current + "」与流水前置状态「" + expected
+                        + "」不一致（状态已漂移），未执行资产变更";
+            }
+        }
+        String remark = request.getReviewRemark();
+        if (driftRemark != null) {
+            remark = (remark == null || remark.isBlank() ? "" : remark + "；") + driftRemark;
+        }
         tx.setApprovalStatus(approved ? "approved" : "rejected");
         tx.setStatus(approved ? "completed" : "rejected");
         tx.setApprover(request.getReviewer() == null ? operator() : request.getReviewer());
         tx.setApprovalDate(request.getReviewDate() == null ? LocalDate.now() : request.getReviewDate());
-        tx.setApprovalRemark(request.getReviewRemark());
+        tx.setApprovalRemark(remark);
         tx.setHandleDate(approved ? LocalDate.now() : null);
         transactionMapper.updateById(tx);
         if (approved) applyTransaction(tx);
+        return driftRemark;
     }
 
     @Transactional(rollbackFor = Exception.class)
