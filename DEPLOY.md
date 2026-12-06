@@ -24,7 +24,8 @@ MySQL 首次启动时自动执行 `backend/src/main/resources/db/schema.sql` 建
 ```bash
 python -m pip install bcrypt pymysql
 python scripts/migrate_legacy.py --dry-run
-MYSQL_HOST=127.0.0.1 MYSQL_PORT=3306 MYSQL_USER=asset_app \
+# MySQL 仅绑定 127.0.0.1:3307 供宿主机迁移，不对外暴露
+MYSQL_HOST=127.0.0.1 MYSQL_PORT=${MYSQL_HOST_PORT:-3307} MYSQL_USER=asset_app \
 MYSQL_PASSWORD=<密码> MYSQL_DATABASE=asset_manager \
 python scripts/migrate_legacy.py
 ```
