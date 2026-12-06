@@ -20,7 +20,6 @@ const form = ref({})
 const detailVisible = ref(false)
 const detail = ref(null)
 const detailLoading = ref(false)
-const detailTab = ref('basic')
 const transactions = ref([])
 const repairs = ref([])
 const personResults = ref([])
@@ -149,7 +148,6 @@ async function remove(row) {
 
 function openDetail(row) {
   detail.value = { ...row }
-  detailTab.value = 'basic'
   detailVisible.value = true
   loadDetail()
 }
@@ -339,17 +337,17 @@ onMounted(() => { loadOptions(); load() })
       <div v-else-if="!pageData.records.length" class="am-empty">暂无数据</div>
       <div v-else class="am-table-wrap">
         <el-table :data="pageData.records" stripe border @selection-change="v => selectedIds = v.map(x => x.id)">
-          <el-table-column type="selection" width="46" />
-          <el-table-column type="index" label="序号" width="60" :index="(i) => (current - 1) * size + i + 1" />
-          <el-table-column prop="assetNo" label="资产编号" min-width="130" />
-          <el-table-column prop="name" label="资产名称" min-width="140" />
-          <el-table-column label="分类" min-width="110"><template #default="{ row }">{{ categoryName(row.categoryId) }}</template></el-table-column>
-          <el-table-column label="组织" min-width="130"><template #default="{ row }">{{ orgName(row.orgId) }}</template></el-table-column>
-          <el-table-column prop="model" label="型号" min-width="110" />
-          <el-table-column prop="keeper" label="领用人" min-width="100" />
-          <el-table-column label="原值" width="110"><template #default="{ row }">¥{{ Number(row.originalValue || 0).toFixed(2) }}</template></el-table-column>
-          <el-table-column label="状态" width="100"><template #default="{ row }"><span class="ledger-status" :style="statusStyle(row.status)">{{ row.status || '-' }}</span></template></el-table-column>
-          <el-table-column label="操作" width="300" fixed="right">
+          <el-table-column type="selection" width="42" />
+          <el-table-column type="index" label="序号" width="52" :index="(i) => (current - 1) * size + i + 1" />
+          <el-table-column prop="assetNo" label="资产编号" show-overflow-tooltip />
+          <el-table-column prop="name" label="资产名称" show-overflow-tooltip />
+          <el-table-column label="分类" show-overflow-tooltip><template #default="{ row }">{{ categoryName(row.categoryId) }}</template></el-table-column>
+          <el-table-column label="组织" show-overflow-tooltip><template #default="{ row }">{{ orgName(row.orgId) }}</template></el-table-column>
+          <el-table-column prop="model" label="型号" show-overflow-tooltip />
+          <el-table-column prop="keeper" label="领用人" show-overflow-tooltip />
+          <el-table-column label="原值" show-overflow-tooltip><template #default="{ row }">¥{{ Number(row.originalValue || 0).toFixed(2) }}</template></el-table-column>
+          <el-table-column label="状态"><template #default="{ row }"><span class="ledger-status" :style="statusStyle(row.status)">{{ row.status || '-' }}</span></template></el-table-column>
+          <el-table-column label="操作" width="260" fixed="right">
             <template #default="{ row }">
               <el-button size="small" type="info" @click="openDetail(row)">查看</el-button>
               <el-button v-perm="'asset_edit'" size="small" type="warning" @click="openEdit(row)">编辑</el-button>
@@ -430,83 +428,81 @@ onMounted(() => { loadOptions(); load() })
         </div>
 
         <div class="drawer-body">
-          <el-skeleton v-if="detailLoading" :rows="8" animated />
-          <el-tabs v-else v-model="detailTab">
-            <el-tab-pane label="基本信息" name="basic">
-              <el-descriptions :column="2" border size="small">
-                <el-descriptions-item label="资产编号"><code>{{ detail.assetNo }}</code></el-descriptions-item>
-                <el-descriptions-item label="资产名称"><strong>{{ detail.name || '-' }}</strong></el-descriptions-item>
-                <el-descriptions-item label="设备分类">{{ categoryName(detail.categoryId) }}</el-descriptions-item>
-                <el-descriptions-item label="所属组织">{{ orgName(detail.orgId) }}</el-descriptions-item>
-                <el-descriptions-item label="固定资产编号">{{ detail.fixedAssetNumber || '-' }}</el-descriptions-item>
-                <el-descriptions-item label="入账日期">{{ detail.registerDate || '-' }}</el-descriptions-item>
-                <el-descriptions-item label="采购批次">{{ detail.batchNumber || '-' }}</el-descriptions-item>
-                <el-descriptions-item label="保修截止">{{ detail.warrantyEndDate || '-' }}</el-descriptions-item>
-                <el-descriptions-item label="品牌">{{ detail.brand || '-' }}</el-descriptions-item>
-                <el-descriptions-item label="型号">{{ detail.model || '-' }}</el-descriptions-item>
-                <el-descriptions-item label="规格">{{ detail.spec || '-' }}</el-descriptions-item>
-                <el-descriptions-item label="序列号">{{ detail.serialNo || '-' }}</el-descriptions-item>
-                <el-descriptions-item label="配置参数" :span="2">{{ detail.configParams || '-' }}</el-descriptions-item>
-                <el-descriptions-item label="辅助配件" :span="2">{{ detail.accessories || '-' }}</el-descriptions-item>
-                <el-descriptions-item label="备注" :span="2">{{ detail.remark || '-' }}</el-descriptions-item>
-              </el-descriptions>
-            </el-tab-pane>
+          <el-skeleton v-if="detailLoading" :rows="10" animated />
+          <div v-else class="detail-sections">
+            <div class="drawer-section-title">📋 基本信息</div>
+            <el-descriptions class="compact-desc" :column="3" border size="small">
+              <el-descriptions-item label="资产编号"><code>{{ detail.assetNo }}</code></el-descriptions-item>
+              <el-descriptions-item label="资产名称"><strong>{{ detail.name || '-' }}</strong></el-descriptions-item>
+              <el-descriptions-item label="设备分类">{{ categoryName(detail.categoryId) }}</el-descriptions-item>
+              <el-descriptions-item label="所属组织">{{ orgName(detail.orgId) }}</el-descriptions-item>
+              <el-descriptions-item label="固定资产编号">{{ detail.fixedAssetNumber || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="入账日期">{{ detail.registerDate || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="采购批次">{{ detail.batchNumber || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="保修截止">{{ detail.warrantyEndDate || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="品牌">{{ detail.brand || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="型号">{{ detail.model || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="规格">{{ detail.spec || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="序列号">{{ detail.serialNo || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="配置参数" :span="3">{{ detail.configParams || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="辅助配件" :span="3">{{ detail.accessories || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="备注" :span="3">{{ detail.remark || '-' }}</el-descriptions-item>
+            </el-descriptions>
 
-            <el-tab-pane label="使用与财务" name="usage">
-              <div class="drawer-section-title">👤 使用信息</div>
-              <el-descriptions :column="2" border size="small">
-                <el-descriptions-item label="状态"><span class="ledger-status" :style="statusStyle(detail.status)">{{ detail.status || '-' }}</span></el-descriptions-item>
-                <el-descriptions-item label="使用人">{{ detail.keeper || '-' }}</el-descriptions-item>
-                <el-descriptions-item label="领用日期">{{ detailBorrowDate }}</el-descriptions-item>
-                <el-descriptions-item label="使用部门">{{ detail.dept || '-' }}</el-descriptions-item>
-                <el-descriptions-item label="存放位置">{{ detail.location || '-' }}</el-descriptions-item>
-                <el-descriptions-item label="辅助配件">{{ detail.accessories || '-' }}</el-descriptions-item>
-              </el-descriptions>
-              <div class="drawer-section-title">💰 财务信息</div>
-              <el-descriptions :column="2" border size="small">
-                <el-descriptions-item label="采购金额">¥{{ Number(detail.purchasePrice || 0).toFixed(2) }}</el-descriptions-item>
-                <el-descriptions-item label="原值">¥{{ Number(detail.originalValue || 0).toFixed(2) }}</el-descriptions-item>
-                <el-descriptions-item label="残值">¥{{ Number(detail.residualValue || 0).toFixed(2) }}</el-descriptions-item>
-                <el-descriptions-item label="净值">¥{{ Number(detail.netValue || 0).toFixed(2) }}</el-descriptions-item>
-                <el-descriptions-item label="已折旧">¥{{ Number(detail.currentDepreciation || 0).toFixed(2) }}</el-descriptions-item>
-                <el-descriptions-item label="折旧方法">{{ detail.depreciationMethod || '平均年限法' }}</el-descriptions-item>
-                <el-descriptions-item label="折旧月数">{{ detail.depreciationMonths || 0 }} 个月</el-descriptions-item>
-              </el-descriptions>
-              <template v-if="detail.isTool === 1">
-                <div class="drawer-section-title">🔧 工具信息</div>
-                <el-descriptions :column="2" border size="small">
-                  <el-descriptions-item label="使用次数">{{ detail.toolUsageCount ?? '-' }}</el-descriptions-item>
-                  <el-descriptions-item label="最近维护">{{ detail.toolLastMaintain || '-' }}</el-descriptions-item>
-                  <el-descriptions-item label="磨损等级">{{ detail.wearLevel || '-' }}</el-descriptions-item>
-                  <el-descriptions-item label="维护周期">{{ detail.toolMaintenanceCycle ?? '-' }} 天</el-descriptions-item>
-                </el-descriptions>
-              </template>
-            </el-tab-pane>
+            <div class="drawer-section-title">👤 使用信息</div>
+            <el-descriptions class="compact-desc" :column="3" border size="small">
+              <el-descriptions-item label="状态"><span class="ledger-status" :style="statusStyle(detail.status)">{{ detail.status || '-' }}</span></el-descriptions-item>
+              <el-descriptions-item label="使用人">{{ detail.keeper || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="领用日期">{{ detailBorrowDate }}</el-descriptions-item>
+              <el-descriptions-item label="使用部门">{{ detail.dept || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="存放位置">{{ detail.location || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="辅助配件">{{ detail.accessories || '-' }}</el-descriptions-item>
+            </el-descriptions>
 
-            <el-tab-pane label="变动与维修" name="history">
-              <div class="drawer-section-title">📜 变动记录</div>
-              <div v-if="!transactions.length" class="am-empty">暂无变动记录</div>
-              <el-table v-else :data="transactions" stripe border size="small">
-                <el-table-column label="日期" width="110"><template #default="{ row }">{{ row.handleDate || row.applyDate || '-' }}</template></el-table-column>
-                <el-table-column label="类型" width="90"><template #default="{ row }"><el-tag :type="typeTag(row.transactionType)" effect="dark" size="small">{{ row.transactionType }}</el-tag></template></el-table-column>
-                <el-table-column prop="fromStatus" label="原状态" width="90" />
-                <el-table-column prop="toStatus" label="新状态" width="90" />
-                <el-table-column label="相关人员" min-width="110"><template #default="{ row }">{{ personOf(row) }}</template></el-table-column>
-                <el-table-column label="所在部门" min-width="110"><template #default="{ row }">{{ deptOf(row) }}</template></el-table-column>
-                <el-table-column prop="handler" label="操作人" width="100" />
-                <el-table-column prop="remark" label="备注" min-width="140" />
-              </el-table>
-              <div class="drawer-section-title">🔧 维修记录</div>
-              <div v-if="!repairs.length" class="am-empty">暂无维修记录</div>
-              <el-table v-else :data="repairs" stripe border size="small">
-                <el-table-column prop="repairDate" label="维修日期" width="120" />
-                <el-table-column prop="repairType" label="维修类型" width="110" />
-                <el-table-column prop="repairCost" label="维修费用" width="100" />
-                <el-table-column prop="repairDesc" label="维修描述" min-width="180" />
-                <el-table-column prop="handler" label="操作人" width="100" />
-              </el-table>
-            </el-tab-pane>
-          </el-tabs>
+            <div class="drawer-section-title">💰 财务信息</div>
+            <el-descriptions class="compact-desc" :column="3" border size="small">
+              <el-descriptions-item label="采购金额">¥{{ Number(detail.purchasePrice || 0).toFixed(2) }}</el-descriptions-item>
+              <el-descriptions-item label="原值">¥{{ Number(detail.originalValue || 0).toFixed(2) }}</el-descriptions-item>
+              <el-descriptions-item label="残值">¥{{ Number(detail.residualValue || 0).toFixed(2) }}</el-descriptions-item>
+              <el-descriptions-item label="净值">¥{{ Number(detail.netValue || 0).toFixed(2) }}</el-descriptions-item>
+              <el-descriptions-item label="已折旧">¥{{ Number(detail.currentDepreciation || 0).toFixed(2) }}</el-descriptions-item>
+              <el-descriptions-item label="折旧方法">{{ detail.depreciationMethod || '平均年限法' }}</el-descriptions-item>
+              <el-descriptions-item label="折旧月数">{{ detail.depreciationMonths || 0 }} 个月</el-descriptions-item>
+            </el-descriptions>
+
+            <template v-if="detail.isTool === 1">
+              <div class="drawer-section-title">🔧 工具信息</div>
+              <el-descriptions class="compact-desc" :column="3" border size="small">
+                <el-descriptions-item label="使用次数">{{ detail.toolUsageCount ?? '-' }}</el-descriptions-item>
+                <el-descriptions-item label="最近维护">{{ detail.toolLastMaintain || '-' }}</el-descriptions-item>
+                <el-descriptions-item label="磨损等级">{{ detail.wearLevel || '-' }}</el-descriptions-item>
+                <el-descriptions-item label="维护周期">{{ detail.toolMaintenanceCycle ?? '-' }} 天</el-descriptions-item>
+              </el-descriptions>
+            </template>
+
+            <div class="drawer-section-title">📜 变动记录</div>
+            <div v-if="!transactions.length" class="am-empty">暂无变动记录</div>
+            <el-table v-else class="compact-table" :data="transactions" stripe border size="small">
+              <el-table-column label="日期"><template #default="{ row }">{{ row.handleDate || row.applyDate || '-' }}</template></el-table-column>
+              <el-table-column label="类型"><template #default="{ row }"><el-tag :type="typeTag(row.transactionType)" effect="dark" size="small">{{ row.transactionType }}</el-tag></template></el-table-column>
+              <el-table-column prop="fromStatus" label="原状态" />
+              <el-table-column prop="toStatus" label="新状态" />
+              <el-table-column label="相关人员"><template #default="{ row }">{{ personOf(row) }}</template></el-table-column>
+              <el-table-column label="所在部门"><template #default="{ row }">{{ deptOf(row) }}</template></el-table-column>
+              <el-table-column prop="handler" label="操作人" />
+              <el-table-column prop="remark" label="备注" />
+            </el-table>
+
+            <div class="drawer-section-title">🔧 维修记录</div>
+            <div v-if="!repairs.length" class="am-empty">暂无维修记录</div>
+            <el-table v-else class="compact-table" :data="repairs" stripe border size="small">
+              <el-table-column prop="repairDate" label="维修日期" />
+              <el-table-column prop="repairType" label="维修类型" />
+              <el-table-column prop="repairCost" label="维修费用" />
+              <el-table-column prop="repairDesc" label="维修描述" />
+              <el-table-column prop="handler" label="操作人" />
+            </el-table>
+          </div>
         </div>
 
         <div class="drawer-footer">
@@ -575,10 +571,15 @@ onMounted(() => { loadOptions(); load() })
 .drawer-title { font-size: 18px; font-weight: 700; }
 .drawer-sub { display: flex; align-items: center; gap: 10px; margin-top: 6px; color: var(--am-muted); }
 .drawer-head-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-.drawer-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px; }
-.drawer-section-title { font-size: 14px; font-weight: 700; margin: 14px 0 8px; }
+.drawer-body { flex: 1; min-height: 0; overflow: auto; padding: 12px 18px; }
+.detail-sections { max-width: 1080px; }
+.drawer-section-title { font-size: 13px; font-weight: 700; margin: 12px 0 6px; padding-left: 8px; border-left: 3px solid var(--am-brand); }
 .drawer-section-title:first-child { margin-top: 0; }
-.drawer-footer { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 20px; border-top: 1px solid var(--am-line); background: var(--am-card); }
+.compact-desc :deep(.el-descriptions__cell) { padding: 5px 8px; line-height: 18px; }
+.compact-desc :deep(.el-descriptions__label) { width: 88px; min-width: 88px; color: var(--am-muted); }
+.compact-table :deep(.el-table__cell) { padding: 4px 0; }
+.compact-table :deep(.cell) { padding: 0 8px; white-space: nowrap; }
+.drawer-footer { display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 18px; border-top: 1px solid var(--am-line); background: var(--am-card); }
 .search-dropdown { border: 1px solid var(--am-line); border-radius: 4px; max-height: 150px; overflow: auto; background: var(--am-card); }
 .search-dropdown div { padding: 5px 10px; cursor: pointer; }
 .search-dropdown div:hover { background: var(--am-bg); }
