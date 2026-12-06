@@ -108,17 +108,6 @@ function statusClass(status) {
   return 'badge-secondary'
 }
 
-function personOf(tx) {
-  const type = tx.transactionType
-  if (['借用', '转让', '维修领用'].includes(type)) return tx.toUser || '-'
-  return tx.fromUser || tx.toUser || '-'
-}
-
-function deptOf(tx) {
-  const type = tx.transactionType
-  return (['借用', '转让', '维修领用'].includes(type) ? tx.toDept : tx.fromDept) || '-'
-}
-
 onMounted(() => { document.title = '员工卡片 - 资产查询' })
 onBeforeUnmount(() => { if (searchTimer) clearTimeout(searchTimer) })
 </script>
@@ -183,40 +172,6 @@ onBeforeUnmount(() => { if (searchTimer) clearTimeout(searchTimer) })
           </div>
         </div>
 
-        <div v-if="selected && personTx.length" class="tx-area">
-          <h6 class="list-title">📜 变动记录（含维修，{{ personTx.length }}条）</h6>
-          <div class="table-wrap">
-            <table class="asset-table tx-table">
-              <thead>
-                <tr>
-                  <th>序号</th>
-                  <th>日期</th>
-                  <th>设备编号</th>
-                  <th>设备名称</th>
-                  <th>类型</th>
-                  <th>相关人员</th>
-                  <th>部门</th>
-                  <th>状态</th>
-                  <th>备注</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="(tx, index) in personTx" :key="tx.id || index">
-                  <td>{{ index + 1 }}</td>
-                  <td>{{ tx.handleDate || tx.applyDate || '-' }}</td>
-                  <td>{{ tx.assetNo || '-' }}</td>
-                  <td>{{ tx.assetName || '-' }}</td>
-                  <td>{{ tx.transactionType || '-' }}</td>
-                  <td>{{ personOf(tx) }}</td>
-                  <td>{{ deptOf(tx) }}</td>
-                  <td>{{ tx.toStatus || tx.fromStatus || '-' }}</td>
-                  <td>{{ tx.remark || '-' }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
         <div v-if="message" class="empty-tip"><p>{{ message }}</p></div>
       </template>
     </main>
@@ -268,7 +223,7 @@ onBeforeUnmount(() => { if (searchTimer) clearTimeout(searchTimer) })
 .badge-secondary { background: #6c757d; }
 .badge-info { background: #0dcaf0; color: #0b4f5c; }
 .badge-primary { background: #0d6efd; }
-.asset-area, .tx-area { max-width: 1100px; margin-bottom: 15px; }
+.asset-area { max-width: 1100px; margin-bottom: 15px; }
 .list-title { margin: 0 0 8px; color: #495057; font-size: 15px; font-weight: 600; }
 .table-wrap { overflow-x: auto; background: #fff; border-radius: 10px; }
 .asset-table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; border-radius: 10px; overflow: hidden; }
@@ -276,7 +231,6 @@ onBeforeUnmount(() => { if (searchTimer) clearTimeout(searchTimer) })
 .asset-table td { padding: 10px 8px; border: 1px solid #dee2e6; vertical-align: top; }
 .asset-table tr:hover { background: #f8f9fa; }
 .asset-table code { color: #d63384; }
-.tx-table { font-size: 12px; }
 .status-badge { padding: 3px 10px; border-radius: 10px; font-size: 11px; white-space: nowrap; }
 .badge-success { background: #d4edda; color: #155724; }
 .badge-danger { background: #f8d7da; color: #842029; }
