@@ -104,7 +104,7 @@ onMounted(() => { load(); loadAssets() })
 <template>
   <div class="am-page">
     <div class="am-card">
-      <div class="am-toolbar"><el-button type="primary" @click="openStart">资产送修</el-button><div class="spacer"></div><el-button @click="load">刷新</el-button></div>
+      <div class="am-toolbar"><el-button v-perm="'repair_list'" type="primary" @click="openStart">资产送修</el-button><div class="spacer"></div><el-button @click="load">刷新</el-button></div>
       <div v-if="loading" class="am-card"><el-skeleton :rows="5" animated /></div>
       <div v-else-if="!repairs.length" class="am-empty">暂无维修记录</div>
       <div v-else class="am-table-wrap">
@@ -120,8 +120,8 @@ onMounted(() => { load(); loadAssets() })
           <el-table-column label="附件" width="80"><template #default="{ row }">{{ row.attachments ? '有' : '-' }}</template></el-table-column>
           <el-table-column label="操作" width="130" fixed="right">
             <template #default="{ row }">
-              <el-button v-if="row.repairResult === 'pending'" link type="primary" @click="openFinish(row)">处理完成</el-button>
-              <el-button link type="danger" @click="remove(row)">删除</el-button>
+              <el-button v-if="row.repairResult === 'pending'" v-perm="'repair_list'" link type="primary" @click="openFinish(row)">处理完成</el-button>
+              <el-button v-perm="'repair_list'" link type="danger" @click="remove(row)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>

@@ -89,8 +89,8 @@ onMounted(() => { load(); loadAssets() })
           <el-table-column prop="summary" label="说明" min-width="220" show-overflow-tooltip />
           <el-table-column label="操作" width="150" fixed="right">
             <template #default="{ row }">
-              <el-button link type="primary" @click="openReview(row, true)">通过</el-button>
-              <el-button link type="danger" @click="openReview(row, false)">驳回</el-button>
+              <el-button v-perm="['asset_borrow','asset_return','asset_scrap','tool_exchange']" link type="primary" @click="openReview(row, true)">通过</el-button>
+              <el-button v-perm="['asset_borrow','asset_return','asset_scrap','tool_exchange']" link type="danger" @click="openReview(row, false)">驳回</el-button>
             </template>
           </el-table-column>
         </el-table>

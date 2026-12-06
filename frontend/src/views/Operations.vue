@@ -59,9 +59,9 @@ onMounted(() => { load(); loadOptions() })
   <div class="am-page">
     <div class="am-card">
       <div class="am-toolbar">
-        <el-button type="primary" @click="open('borrow')">借用登记</el-button>
-        <el-button @click="open('return')">归还登记</el-button>
-        <el-button @click="open('transfer')">转让登记</el-button>
+        <el-button v-perm="'asset_borrow'" type="primary" @click="open('borrow')">借用登记</el-button>
+        <el-button v-perm="'asset_return'" @click="open('return')">归还登记</el-button>
+        <el-button v-perm="'asset_edit'" @click="open('transfer')">转让登记</el-button>
         <OrgFilter v-model="orgId" width="180px" @change="load" />
         <div class="spacer"></div>
         <el-button @click="load">刷新</el-button>

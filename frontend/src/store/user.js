@@ -7,6 +7,8 @@ export const useUserStore = defineStore('user', {
     profile: JSON.parse(localStorage.getItem('am_user') || '{}'),
     systemName: localStorage.getItem('am_system_name') || '企业资产管理系统',
     scope: {},
+    theme: localStorage.getItem('am_theme') || 'default',
+    pageSize: Number(localStorage.getItem('am_page_size') || '20'),
   }),
   actions: {
     setLogin(payload) {
@@ -25,6 +27,15 @@ export const useUserStore = defineStore('user', {
     },
     setScope(scope) {
       this.scope = scope || {}
+    },
+    setTheme(theme) {
+      this.theme = theme || 'default'
+      localStorage.setItem('am_theme', this.theme)
+      document.documentElement.dataset.theme = this.theme
+    },
+    setPageSize(size) {
+      this.pageSize = Number(size) > 0 ? Number(size) : 20
+      localStorage.setItem('am_page_size', String(this.pageSize))
     },
     async refresh() {
       if (!this.token) return null

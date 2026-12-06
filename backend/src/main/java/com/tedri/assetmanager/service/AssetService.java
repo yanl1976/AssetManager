@@ -7,7 +7,9 @@ import com.tedri.assetmanager.common.BusinessException;
 import com.tedri.assetmanager.common.ErrorCode;
 import com.tedri.assetmanager.dto.Requests;
 import com.tedri.assetmanager.entity.Asset;
+import com.tedri.assetmanager.entity.AssetCodeRule;
 import com.tedri.assetmanager.entity.AssetTransaction;
+import com.tedri.assetmanager.mapper.AssetCodeRuleMapper;
 import com.tedri.assetmanager.mapper.AssetMapper;
 import com.tedri.assetmanager.mapper.AssetTransactionMapper;
 import com.tedri.assetmanager.security.DataScopeService;
@@ -32,12 +34,14 @@ public class AssetService {
 
     private final AssetMapper assetMapper;
     private final AssetTransactionMapper transactionMapper;
+    private final AssetCodeRuleMapper codeRuleMapper;
     private final DataScopeService dataScope;
 
     public AssetService(AssetMapper assetMapper, AssetTransactionMapper transactionMapper,
-                        DataScopeService dataScope) {
+                        AssetCodeRuleMapper codeRuleMapper, DataScopeService dataScope) {
         this.assetMapper = assetMapper;
         this.transactionMapper = transactionMapper;
+        this.codeRuleMapper = codeRuleMapper;
         this.dataScope = dataScope;
     }
 
@@ -75,6 +79,9 @@ public class AssetService {
 
     @Transactional(rollbackFor = Exception.class)
     public Long create(Asset asset) {
+        if (asset.getAssetNo() == null || asset.getAssetNo().isBlank()) {
+            asset.setAssetNo(generateAssetNo(asset.getCategoryId()));
+        }
         Long exists = assetMapper.selectCount(new LambdaQueryWrapper<Asset>()
                 .eq(Asset::getAssetNo, asset.getAssetNo())
                 .eq(Asset::getDeleted, 0));
@@ -213,6 +220,31 @@ public class AssetService {
                     + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
         } while (assetMapper.selectCount(new LambdaQueryWrapper<Asset>().eq(Asset::getAssetNo, candidate)) > 0);
         return candidate;
+    }
+
+    private String generateAssetNo(Long categoryId) {
+        AssetCodeRule rule = codeRuleMapper.selectOne(new LambdaQueryWrapper<AssetCodeRule>()
+                .eq(AssetCodeRule::getCategoryId, categoryId)
+                .eq(AssetCodeRule::getStatus, "active")
+                .orderByAsc(AssetCodeRule::getSortOrder)
+                .last("LIMIT 1"));
+        String prefix = rule != null && rule.getPrefixCode() != null && !rule.getPrefixCode().isBlank()
+                ? rule.getPrefixCode() : "ZC";
+        int max = 0;
+        for (Asset existing : assetMapper.selectList(new LambdaQueryWrapper<Asset>()
+                .likeRight(Asset::getAssetNo, prefix))) {
+            String no = existing.getAssetNo();
+            if (no == null || !no.startsWith(prefix)) continue;
+            String suffix = no.substring(prefix.length());
+            if (suffix.isEmpty()) continue;
+            boolean digits = true;
+            for (char ch : suffix.toCharArray()) {
+                if (!Character.isDigit(ch)) { digits = false; break; }
+            }
+            if (!digits) continue;
+            try { max = Math.max(max, Integer.parseInt(suffix)); } catch (NumberFormatException ignored) { }
+        }
+        return prefix + String.format("%04d", max + 1);
     }
 
     private AssetTransaction newTx(Long assetId, String type, String from, String to) {

@@ -3,6 +3,7 @@
   --am-brand-dark: #123a8c;
   --am-navy: #0f2e5c;
   --am-bg: #f4f7fb;
+  --am-card: #ffffff;
   --am-text: #1f2937;
   --am-muted: #6b7280;
   --am-line: #e5eaf2;
@@ -18,6 +19,24 @@
   --el-color-primary-dark-2: #123a8c;
 }
 
+html[data-theme='dark'] {
+  --am-brand: #6c9bff;
+  --am-brand-dark: #9dbcff;
+  --am-navy: #0b1730;
+  --am-bg: #111827;
+  --am-card: #1f2937;
+  --am-text: #e5e7eb;
+  --am-muted: #9ca3af;
+  --am-line: #374151;
+  --el-color-primary: #6c9bff;
+  --el-color-primary-light-3: #4d80ff;
+  --el-color-primary-light-5: #3b66cc;
+  --el-color-primary-light-7: #2c4d99;
+  --el-color-primary-light-8: #233d7a;
+  --el-color-primary-light-9: #17294f;
+  --el-color-primary-dark-2: #a8c4ff;
+}
+
 html, body, #app { height: 100%; margin: 0; }
 body {
   font-family: 'Microsoft YaHei', 'PingFang SC', Arial, sans-serif;
@@ -26,7 +45,7 @@ body {
   font-size: 14px;
 }
 .am-page { padding: 16px; }
-.am-card { background: #fff; border: 1px solid var(--am-line); border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+.am-card { background: var(--am-card); border: 1px solid var(--am-line); border-radius: 10px; padding: 16px; margin-bottom: 14px; }
 .am-card-title { font-weight: 700; font-size: 15px; margin-bottom: 14px; }
 .am-toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
 .am-toolbar .spacer { flex: 1; }
@@ -35,6 +54,15 @@ body {
 .am-error { color: var(--am-danger); }
 .am-table-wrap { overflow-x: auto; }
 .el-table { width: 100%; }
+.print-sheet table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+.print-sheet th, .print-sheet td { border: 1px solid #333; padding: 8px; font-size: 14px; }
+.print-sheet th { background: #f3f4f6; width: 110px; }
+.print-sign { margin-top: 28px; text-align: right; }
+@media print {
+  body * { visibility: hidden !important; }
+  #print-area, #print-area * { visibility: visible !important; }
+  #print-area { position: absolute; left: 0; top: 0; width: 100%; }
+}
 @media (max-width: 860px) {
   .am-page { padding: 10px; }
   .am-kpi-grid { grid-template-columns: repeat(2, 1fr) !important; }

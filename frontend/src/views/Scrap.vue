@@ -105,7 +105,7 @@ onMounted(reload)
   <div class="am-page">
     <div class="am-card">
       <div class="am-toolbar">
-        <el-button type="primary" @click="openApply">报废申请</el-button>
+        <el-button v-perm="['asset_scrap','scrap_list']" type="primary" @click="openApply">报废申请</el-button>
         <div class="spacer"></div>
         <el-button @click="reload">刷新</el-button>
       </div>
@@ -126,10 +126,10 @@ onMounted(reload)
               <el-table-column label="操作" width="200" fixed="right">
                 <template #default="{ row }">
                   <template v-if="row.status === 'pending'">
-                    <el-button link type="primary" @click="openReview(row, true)">通过</el-button>
-                    <el-button link type="danger" @click="openReview(row, false)">驳回</el-button>
+                    <el-button v-perm="'scrap_list'" link type="primary" @click="openReview(row, true)">通过</el-button>
+                    <el-button v-perm="'scrap_list'" link type="danger" @click="openReview(row, false)">驳回</el-button>
                   </template>
-                  <el-button v-else-if="row.status === 'approved'" link type="warning" @click="openDispose(row)">登记处置</el-button>
+                  <el-button v-else-if="row.status === 'approved'" v-perm="'scrap_list'" link type="warning" @click="openDispose(row)">登记处置</el-button>
                   <span v-else class="am-muted">已处理</span>
                 </template>
               </el-table-column>

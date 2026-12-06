@@ -18,6 +18,9 @@ import com.tedri.assetmanager.mapper.SystemConfigMapper;
 import com.tedri.assetmanager.mapper.SystemLogMapper;
 import com.tedri.assetmanager.mapper.SystemSettingMapper;
 import com.tedri.assetmanager.service.BackupService;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -185,5 +188,64 @@ public class SystemController {
     @PreAuthorize("hasRole('ADMIN')")
     public Result<Map<String, Object>> createBackup() throws IOException {
         return Result.ok(backupService.create());
+    }
+
+    @GetMapping("/backups/download")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<byte[]> downloadBackup(@RequestParam String fileName) throws IOException {
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + fileName + "\"")
+                .body(backupService.download(fileName));
+    }
+
+    @PostMapping("/backups/restore")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<Map<String, Object>> restoreBackup(@RequestParam String fileName) throws IOException {
+        return Result.ok(backupService.restore(fileName));
+    }
+
+    @DeleteMapping("/backups")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<Void> deleteBackup(@RequestParam String fileName) throws IOException {
+        backupService.delete(fileName);
+        return Result.ok();
+    }
+
+    @GetMapping("/backup-schedule")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<Map<String, Object>> backupSchedule() {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("enabled", settingValue("backup_schedule_enabled", "false"));
+        data.put("time", settingValue("backup_schedule_time", "02:00"));
+        return Result.ok(data);
+    }
+
+    @PutMapping("/backup-schedule")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<Void> saveBackupSchedule(@RequestBody Map<String, Object> body) {
+        saveSettingValue("backup_schedule_enabled", String.valueOf(body.getOrDefault("enabled", false)));
+        saveSettingValue("backup_schedule_time", String.valueOf(body.getOrDefault("time", "02:00")));
+        return Result.ok();
+    }
+
+    private String settingValue(String key, String defaultValue) {
+        SystemSetting setting = settingMapper.selectOne(new LambdaQueryWrapper<SystemSetting>()
+                .eq(SystemSetting::getSettingKey, key).last("LIMIT 1"));
+        return setting == null || setting.getSettingValue() == null ? defaultValue : setting.getSettingValue();
+    }
+
+    private void saveSettingValue(String key, String value) {
+        SystemSetting setting = settingMapper.selectOne(new LambdaQueryWrapper<SystemSetting>()
+                .eq(SystemSetting::getSettingKey, key).last("LIMIT 1"));
+        if (setting == null) {
+            setting = new SystemSetting();
+            setting.setSettingKey(key);
+            setting.setSettingValue(value);
+            settingMapper.insert(setting);
+        } else {
+            setting.setSettingValue(value);
+            settingMapper.updateById(setting);
+        }
     }
 }

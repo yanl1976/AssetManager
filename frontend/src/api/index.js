@@ -75,6 +75,11 @@ export const systemApi = {
   saveSetting: (data) => request.put('/system/settings', data),
   backups: () => request.get('/system/backups'),
   createBackup: () => request.post('/system/backups'),
+  downloadBackup: (fileName) => request.get('/system/backups/download', { params: { fileName }, responseType: 'blob' }),
+  restoreBackup: (fileName) => request.post('/system/backups/restore', null, { params: { fileName } }),
+  deleteBackup: (fileName) => request.delete('/system/backups', { params: { fileName } }),
+  backupSchedule: () => request.get('/system/backup-schedule'),
+  saveBackupSchedule: (data) => request.put('/system/backup-schedule', data),
 }
 
 export const fileApi = {

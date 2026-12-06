@@ -65,13 +65,13 @@ onMounted(load)
       <el-tree :data="orgTree" :props="{ children: 'children', label: 'name' }" default-expand-all />
     </div>
     <div class="am-card">
-      <div class="am-toolbar"><span style="font-weight: 700">{{ config.title }}</span><div class="spacer"></div><el-button type="primary" @click="openCreate">新增</el-button><el-button @click="load">刷新</el-button></div>
+      <div class="am-toolbar"><span style="font-weight: 700">{{ config.title }}</span><div class="spacer"></div><el-button v-perm="'basic_edit'" type="primary" @click="openCreate">新增</el-button><el-button @click="load">刷新</el-button></div>
       <div v-if="loading" class="am-card"><el-skeleton :rows="5" animated /></div>
       <div v-else-if="!rows.length" class="am-empty">暂无数据</div>
       <div v-else class="am-table-wrap">
         <el-table :data="rows" stripe border>
           <el-table-column v-for="[prop, label] in config.columns" :key="prop" :prop="prop" :label="label" min-width="130" />
-          <el-table-column label="操作" width="130" fixed="right"><template #default="{ row }"><el-button link type="primary" @click="openEdit(row)">编辑</el-button><el-button link type="danger" @click="remove(row)">删除</el-button></template></el-table-column>
+          <el-table-column label="操作" width="130" fixed="right"><template #default="{ row }"><el-button v-perm="'basic_edit'" link type="primary" @click="openEdit(row)">编辑</el-button><el-button v-perm="'basic_edit'" link type="danger" @click="remove(row)">删除</el-button></template></el-table-column>
         </el-table>
       </div>
     </div>

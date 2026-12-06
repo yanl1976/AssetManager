@@ -134,10 +134,10 @@ onMounted(() => { loadOptions(); load() })
         <el-button @click="reset">重置</el-button>
         <div class="spacer"></div>
         <el-upload :action="assetApi.importUrl" :headers="uploadHeaders" :show-file-list="false" :on-success="onImport" accept=".csv">
-          <el-button>导入 CSV</el-button>
+          <el-button v-perm="'assets_import'">导入 CSV</el-button>
         </el-upload>
-        <el-button @click="downloadExport">导出 CSV</el-button>
-        <el-button type="primary" @click="openCreate">新增资产</el-button>
+        <el-button v-perm="'assets_export'" @click="downloadExport">导出 CSV</el-button>
+        <el-button v-perm="'asset_add'" type="primary" @click="openCreate">新增资产</el-button>
       </div>
 
       <div v-if="loading" class="am-card"><el-skeleton :rows="5" animated /></div>
@@ -161,8 +161,8 @@ onMounted(() => { loadOptions(); load() })
           <el-table-column label="操作" width="180" fixed="right">
             <template #default="{ row }">
               <el-button link type="primary" @click="openDetail(row)">详情</el-button>
-              <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-              <el-button link type="danger" @click="remove(row)">删除</el-button>
+              <el-button v-perm="'asset_edit'" link type="primary" @click="openEdit(row)">编辑</el-button>
+              <el-button v-perm="'asset_edit'" link type="danger" @click="remove(row)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>

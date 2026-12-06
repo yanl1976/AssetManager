@@ -48,11 +48,14 @@ const pageTitle = computed(() => route.meta.title || '资产管理系统')
 
 onMounted(async () => {
   try {
-    const [info, ver, scope] = await Promise.all([
-      systemApi.info(), systemApi.version(), organizationApi.scope(),
+    const [info, ver, scope, settings] = await Promise.all([
+      systemApi.info(), systemApi.version(), organizationApi.scope(), systemApi.settings(),
     ])
     userStore.setSystemName(info.systemName)
     userStore.setScope(scope)
+    const values = Object.fromEntries((settings || []).map(s => [s.settingKey, s.settingValue]))
+    if (values.theme) userStore.setTheme(values.theme)
+    if (values.page_size) userStore.setPageSize(values.page_size)
     version.value = ver.version
   } catch {
     // 接口异常已在请求层提示，不阻断页面
