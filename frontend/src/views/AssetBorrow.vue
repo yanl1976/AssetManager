@@ -9,10 +9,9 @@ const assetNo = ref('')
 const searchResults = ref([])
 const selected = ref([])
 const allChecked = ref(false)
-const personKeyword = ref('')
 const persons = ref([])
 const showConfirm = ref(false)
-const form = ref({ toUser: '', borrowDate: new Date().toISOString().slice(0, 10), remark: '', quantity: 1 })
+const form = ref({ toUser: '', toDept: '', borrowDate: new Date().toISOString().slice(0, 10), remark: '', quantity: 1 })
 const categories = ref([])
 const orgs = ref([])
 
@@ -49,11 +48,11 @@ function pickAsset(row) {
 }
 function toggleAll() { selected.value.forEach(r => { r.checked = allChecked.value }) }
 
-async function searchPerson() {
-  if (!personKeyword.value) { persons.value = []; return }
-  try { persons.value = (await publicApi.search(personKeyword.value)).persons || [] } catch { persons.value = [] }
+async function searchPerson(kw) {
+  if (!kw) { persons.value = []; return }
+  try { persons.value = (await publicApi.search(kw)).persons || [] } catch { persons.value = [] }
 }
-function pickPerson(p) { form.value.toUser = p.name; persons.value = [] }
+function pickPerson(p) { form.value.toUser = p.name; form.value.toDept = p.dept || p.orgName || ''; persons.value = [] }
 
 function openConfirm() {
   if (!selected.value.filter(r => r.checked).length) { ElMessage.warning('请先勾选资产'); return }
@@ -66,7 +65,7 @@ async function confirmBorrow() {
   let ok = 0
   for (const row of rows) {
     try {
-      await operationApi.borrow({ assetId: row.id, toUser: form.value.toUser, applyDate: form.value.borrowDate, remark: form.value.remark, quantity: form.value.quantity })
+      await operationApi.borrow({ assetId: row.id, toUser: form.value.toUser, toDept: form.value.toDept, applyDate: form.value.borrowDate, remark: form.value.remark, quantity: form.value.quantity })
       ok++
     } catch (e) { ElMessage.error(`${row.assetNo}：${e.message || '借用失败'}`) }
   }
@@ -119,10 +118,10 @@ loadOptions()
     <el-dialog v-model="showConfirm" title="确认借用" width="560px">
       <el-form :model="form" label-width="100px">
         <el-form-item label="借用人 *">
-          <el-input v-model="personKeyword" placeholder="输入姓名搜索..." @input="searchPerson" />
-          <div v-if="persons.length" class="search-dropdown"><div v-for="p in persons" :key="p.name" @click="pickPerson(p)">{{ p.name }} {{ p.dept || '' }}</div></div>
-          <el-input v-model="form.toUser" placeholder="借用人姓名" style="margin-top: 6px" />
+          <el-input v-model="form.toUser" placeholder="输入姓名搜索..." @input="searchPerson" />
+          <div v-if="persons.length" class="search-dropdown"><div v-for="p in persons" :key="p.name" @click="pickPerson(p)">{{ p.name }} {{ p.dept || p.orgName || '' }}</div></div>
         </el-form-item>
+        <el-form-item label="所属部门"><el-input v-model="form.toDept" placeholder="选中借用人后自动带出" /></el-form-item>
         <el-form-item label="借用日期"><el-date-picker v-model="form.borrowDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item>
         <el-form-item label="备注"><el-input v-model="form.remark" type="textarea" :rows="2" placeholder="可选填写备注" /></el-form-item>
         <el-form-item label="数量"><el-input-number v-model="form.quantity" :min="1" /></el-form-item>

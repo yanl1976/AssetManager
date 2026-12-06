@@ -38,6 +38,7 @@ const quickOrgs = ref([])
 const activeQuick = ref('all')
 const transferVisible = ref(false)
 const transferForm = ref({})
+const transferPersonResults = ref([])
 
 const titleSuffix = computed(() => {
   if (activeQuick.value !== 'all') {
@@ -273,7 +274,17 @@ function openTransfer(row) {
     model: row.model || '', fromKeeper: row.keeper || '', fromDept: row.dept || '',
     toKeeper: '', toDept: '', transferDate: new Date().toISOString().slice(0, 10), remark: '',
   }
+  transferPersonResults.value = []
   transferVisible.value = true
+}
+async function searchTransferPerson(kw) {
+  if (!kw) { transferPersonResults.value = []; return }
+  try { transferPersonResults.value = (await publicApi.search(kw)).persons || [] } catch { transferPersonResults.value = [] }
+}
+function pickTransferPerson(person) {
+  transferForm.value.toKeeper = person.name
+  transferForm.value.toDept = person.dept || person.orgName || ''
+  transferPersonResults.value = []
 }
 async function submitTransfer() {
   if (!transferForm.value.toKeeper) { ElMessage.warning('请输入新领用人'); return }
@@ -490,7 +501,12 @@ onMounted(() => { loadOptions(); load(); loadOverview() })
       <el-form :model="transferForm" label-width="100px">
         <el-form-item label="资产">{{ transferForm.assetNo }} {{ transferForm.assetName }}</el-form-item>
         <el-form-item label="原领用人">{{ transferForm.fromKeeper || '-' }}（{{ transferForm.fromDept || '-' }}）</el-form-item>
-        <el-form-item label="新领用人"><el-input v-model="transferForm.toKeeper" /></el-form-item>
+        <el-form-item label="新领用人 *">
+          <el-input v-model="transferForm.toKeeper" placeholder="输入姓名搜索..." @input="searchTransferPerson" />
+          <div v-if="transferPersonResults.length" class="search-dropdown">
+            <div v-for="p in transferPersonResults" :key="p.name" @click="pickTransferPerson(p)">{{ p.name }} {{ p.dept || p.orgName || '' }}</div>
+          </div>
+        </el-form-item>
         <el-form-item label="新部门"><el-input v-model="transferForm.toDept" /></el-form-item>
         <el-form-item label="转让日期"><el-date-picker v-model="transferForm.transferDate" type="date" value-format="YYYY-MM-DD" style="width: 100%" /></el-form-item>
         <el-form-item label="备注"><el-input v-model="transferForm.remark" type="textarea" :rows="2" /></el-form-item>

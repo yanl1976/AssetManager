@@ -39,11 +39,13 @@ async function searchPerson() {
 }
 function selectPerson(p) {
   form.value.keeper = p.name
-  if (p.dept) form.value.dept = p.dept
+  const dept = p.dept || p.orgName || ''
+  if (dept) form.value.dept = dept
 }
 function onKeeperChange(name) {
   const p = persons.value.find(x => x.name === name)
-  if (p?.dept) form.value.dept = p.dept
+  const dept = p?.dept || p?.orgName || ''
+  if (dept) form.value.dept = dept
 }
 function openPersonPopup() {
   const w = 800, h = 600

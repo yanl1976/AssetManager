@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { assetApi, genericApi, operationApi } from '../api'
+import { assetApi, genericApi, operationApi, publicApi } from '../api'
 import OrgFilter from '../components/OrgFilter.vue'
 
 const transactions = ref([])
@@ -10,9 +10,20 @@ const loading = ref(false)
 const assets = ref([])
 const organizations = ref([])
 const dialog = ref({ visible: false, mode: 'borrow' })
-const form = ref({ assetId: null, toUser: '', fromOrg: null, toOrg: null, applyDate: '', handler: '张东', remark: '' })
+const form = ref({ assetId: null, toUser: '', toDept: '', fromOrg: null, toOrg: null, applyDate: '', handler: '张东', remark: '' })
+const personResults = ref([])
 
 const titles = { borrow: '借用登记', return: '归还登记', transfer: '转让登记' }
+
+async function searchPerson(kw) {
+  if (!kw) { personResults.value = []; return }
+  try { personResults.value = (await publicApi.search(kw)).persons || [] } catch { personResults.value = [] }
+}
+function pickPerson(p) {
+  form.value.toUser = p.name
+  form.value.toDept = p.dept || p.orgName || ''
+  personResults.value = []
+}
 
 async function load() {
   loading.value = true
@@ -35,7 +46,8 @@ async function loadOptions() {
 
 function open(mode) {
   dialog.value = { visible: true, mode }
-  form.value = { assetId: null, toUser: '', fromOrg: null, toOrg: null, applyDate: '', handler: '张东', remark: '' }
+  form.value = { assetId: null, toUser: '', toDept: '', fromOrg: null, toOrg: null, applyDate: '', handler: '张东', remark: '' }
+  personResults.value = []
 }
 
 async function submit() {
@@ -91,7 +103,11 @@ onMounted(() => { load(); loadOptions() })
             <el-option v-for="a in assets" :key="a.id" :label="`${a.assetNo} ${a.name}（${a.status}）`" :value="a.id" />
           </el-select>
         </el-form-item>
-        <el-form-item v-if="dialog.mode !== 'return'" label="接收人"><el-input v-model="form.toUser" /></el-form-item>
+        <el-form-item v-if="dialog.mode !== 'return'" label="接收人 *">
+          <el-input v-model="form.toUser" placeholder="输入姓名搜索..." @input="searchPerson" />
+          <div v-if="personResults.length" class="search-dropdown"><div v-for="p in personResults" :key="p.name" @click="pickPerson(p)">{{ p.name }} {{ p.dept || p.orgName || '' }}</div></div>
+        </el-form-item>
+        <el-form-item v-if="dialog.mode !== 'return'" label="使用部门"><el-input v-model="form.toDept" placeholder="选中接收人后自动带出" /></el-form-item>
         <el-form-item v-if="dialog.mode !== 'return'" label="原组织"><el-select v-model="form.fromOrg" clearable style="width: 100%"><el-option v-for="o in organizations" :key="o.id" :label="o.name" :value="o.id" /></el-select></el-form-item>
         <el-form-item v-if="dialog.mode !== 'return'" label="目标组织"><el-select v-model="form.toOrg" clearable style="width: 100%"><el-option v-for="o in organizations" :key="o.id" :label="o.name" :value="o.id" /></el-select></el-form-item>
         <el-form-item v-if="dialog.mode === 'return'" label="操作人"><el-input v-model="form.handler" /></el-form-item>
