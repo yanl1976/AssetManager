@@ -1,0 +1,50 @@
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: asset-manager
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/asset_manager?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 2
+      connection-timeout: 10000
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    default-property-inclusion: non_null
+  servlet:
+    multipart:
+      max-file-size: 16MB
+      max-request-size: 16MB
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+jwt:
+  secret: ${JWT_SECRET:please-set-a-strong-jwt-secret-with-32-bytes}
+  expire-minutes: ${JWT_EXPIRE_MINUTES:480}
+
+app:
+  upload-dir: ${UPLOAD_HOST_DIR:./uploads}
+  backup-dir: ${BACKUP_HOST_DIR:./backups}
+  admin-password: ${ASSET_ADMIN_PASSWORD:}
+  version: ${ASSET_VERSION:1.0.0}
+  system-name: ${SYSTEM_NAME:企业资产管理系统}
+
+logging:
+  level:
+    com.tedri.assetmanager: INFO
