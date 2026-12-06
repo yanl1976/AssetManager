@@ -23,6 +23,7 @@ const initForm = ref({ password: '', items: [] })
 const entries = [
   { icon: '🏗️', label: '组织架构', path: '/organizations' },
   { icon: '🏷️', label: '资产分类', path: '/asset-categories' },
+  { icon: '🏗️', label: '组织管理', path: '/organizations' },
   { icon: '📊', label: '资产状态', action: 'status' },
   { icon: '📋', label: '变动记录', path: '/transactions' },
   { icon: '⚙️', label: '用户管理', path: '/users' },

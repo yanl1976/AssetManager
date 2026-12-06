@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { publicApi } from '../api'
 
 const keyword = ref('')
@@ -21,12 +21,18 @@ async function select(person) {
   try { assets.value = await publicApi.personAssets(person.name) } catch { assets.value = [] }
 }
 function printCard() { window.print() }
+const stats = computed(() => ({ total: persons.value.length, withAssets: persons.value.filter(p => p.assetCount > 0).length, assets: persons.value.reduce((s, p) => s + (Number(p.assetCount) || 0), 0) }))
 </script>
 
 <template>
   <div class="am-page">
     <div class="am-card">
       <h2>员工卡片 - 资产查询</h2>
+      <div class="stat-row">
+        <div class="stat-card"><div class="stat-label">人员总数</div><div class="stat-value">{{ stats.total }}</div></div>
+        <div class="stat-card"><div class="stat-label">有领用设备的人员</div><div class="stat-value">{{ stats.withAssets }}</div></div>
+        <div class="stat-card"><div class="stat-label">领用设备总数</div><div class="stat-value">{{ stats.assets }}</div></div>
+      </div>
       <div class="am-toolbar">
         <el-input v-model="keyword" placeholder="姓名 / 工号" clearable style="width: 260px" @keyup.enter="search" />
         <el-button type="primary" @click="search">查询</el-button>
@@ -60,3 +66,10 @@ function printCard() { window.print() }
     </div>
   </div>
 </template>
+
+<style scoped>
+.stat-row { display: flex; gap: 12px; margin-bottom: 14px; }
+.stat-card { flex: 1; background: var(--am-bg); border: 1px solid var(--am-line); border-radius: 6px; padding: 12px 16px; }
+.stat-label { font-size: 12px; color: var(--am-muted); }
+.stat-value { font-size: 22px; font-weight: 700; margin-top: 4px; }
+</style>

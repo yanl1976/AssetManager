@@ -62,6 +62,9 @@ export const stockApi = {
 export const organizationApi = {
   tree: () => request.get('/organizations/tree'),
   scope: () => request.get('/organizations/scope'),
+  create: (data) => request.post('/organizations', data),
+  update: (id, data) => request.put(`/organizations/${id}`, data),
+  remove: (id) => request.delete(`/organizations/${id}`),
 }
 
 export const reportApi = {

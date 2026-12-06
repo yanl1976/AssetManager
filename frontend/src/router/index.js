@@ -12,6 +12,7 @@ const routes = [
     children: [
       { path: 'dashboard', name: 'Dashboard', component: () => import('../views/Dashboard.vue'), meta: { title: '仪表盘' } },
       { path: 'assets', name: 'Assets', component: () => import('../views/AssetList.vue'), meta: { title: '资产台账' } },
+      { path: 'asset-categories', name: 'Categories', component: () => import('../views/Categories.vue'), meta: { title: '资产分类' } },
       { path: 'assets/add', name: 'AssetAdd', component: () => import('../views/AssetForm.vue'), meta: { title: '新增资产', mode: 'add' } },
       { path: 'assets/edit/:id', name: 'AssetEdit', component: () => import('../views/AssetForm.vue'), meta: { title: '编辑资产', mode: 'edit' } },
       { path: 'assets/view/:id', name: 'AssetView', component: () => import('../views/AssetDetail.vue'), meta: { title: '资产详情' } },
@@ -32,7 +33,7 @@ const routes = [
       { path: 'suppliers', name: 'Suppliers', component: () => import('../views/BasicData.vue'), meta: { title: '供应商管理', resource: 'suppliers' } },
       { path: 'reports', name: 'Reports', component: () => import('../views/Reports.vue'), meta: { title: '报表统计' } },
       { path: 'system', name: 'System', component: () => import('../views/System.vue'), meta: { title: '系统管理' } },
-      { path: 'organizations', name: 'Organizations', component: () => import('../views/BasicData.vue'), meta: { title: '组织架构', resource: 'organizations' } },
+      { path: 'organizations', name: 'Organizations', component: () => import('../views/Organizations.vue'), meta: { title: '组织架构' } },
       { path: 'transactions', name: 'Transactions', component: () => import('../views/Transactions.vue'), meta: { title: '变动记录' } },
       { path: 'users', name: 'Users', component: () => import('../views/Users.vue'), meta: { title: '用户管理' } },
       { path: 'logs', name: 'Logs', component: () => import('../views/Logs.vue'), meta: { title: '操作日志' } },
