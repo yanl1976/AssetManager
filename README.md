@@ -92,6 +92,8 @@ docker compose up -d --build frontend
 docker compose restart backend
 docker compose restart frontend
 docker compose restart mysql
+# 重启三个服务（不重建镜像）
+docker compose restart backend frontend mysql
 
 # 停止 / 启动全部
 docker compose down
