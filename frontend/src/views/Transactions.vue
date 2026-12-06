@@ -13,12 +13,34 @@ async function load() {
   catch { rows.value = [] } finally { loading.value = false }
 }
 
+function personOf(tx) {
+  const t = tx.transactionType
+  if (['借用', '转让', '维修领用'].includes(t)) return tx.toUser || '-'
+  if (t === '归还') {
+    const to = tx.toUser || ''
+    return to ? `${tx.fromUser || '-'} → ${to}` : (tx.fromUser || '-')
+  }
+  if (['送修', '维修'].includes(t)) return tx.fromUser || '-'
+  return tx.toUser || tx.fromUser || '-'
+}
+function deptOf(tx) {
+  const t = tx.transactionType
+  if (t === '归还') {
+    const to = tx.toDept || ''
+    return to ? `${tx.fromDept || '-'} → ${to}` : (tx.fromDept || '-')
+  }
+  return (['借用', '转让', '维修领用'].includes(t) ? tx.toDept : tx.fromDept) || '-'
+}
+function typeTag(t) {
+  return { '借用': 'primary', '归还': 'success', '转让': 'warning', '报废': 'danger', '送修': 'warning', '维修': 'info', '维修入库': 'success' }[t] || 'info'
+}
+
 function exportCsv() {
-  const header = ['资产编号', '资产名称', '类型', '原状态', '新状态', '数量', '经办人', '日期', '备注']
+  const header = ['资产编号', '资产名称', '类型', '原状态', '新状态', '数量', '借用人/归还人', '所在部门', '经办人', '日期', '备注']
   const lines = [header.join(',')]
   rows.value.forEach(r => {
     const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
-    lines.push([r.assetNo, r.assetName, r.transactionType, r.fromStatus, r.toStatus, r.quantity, r.handler, r.applyDate, r.remark].map(cell).join(','))
+    lines.push([r.assetNo, r.assetName, r.transactionType, r.fromStatus, r.toStatus, r.quantity, personOf(r), deptOf(r), r.handler, r.handleDate || r.applyDate, r.remark].map(cell).join(','))
   })
   const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)
@@ -57,12 +79,14 @@ onMounted(load)
       <el-table v-else :data="rows" stripe border>
         <el-table-column prop="assetNo" label="资产编号" />
         <el-table-column prop="assetName" label="资产名称" />
-        <el-table-column prop="transactionType" label="类型" />
+        <el-table-column label="类型"><template #default="{ row }"><el-tag :type="typeTag(row.transactionType)" effect="dark" size="small">{{ row.transactionType }}</el-tag></template></el-table-column>
         <el-table-column prop="fromStatus" label="原状态" />
         <el-table-column prop="toStatus" label="新状态" />
         <el-table-column prop="quantity" label="数量" />
+        <el-table-column label="借用人/归还人" min-width="150"><template #default="{ row }">{{ personOf(row) }}</template></el-table-column>
+        <el-table-column label="所在部门" min-width="150"><template #default="{ row }">{{ deptOf(row) }}</template></el-table-column>
         <el-table-column prop="handler" label="经办人" />
-        <el-table-column prop="applyDate" label="日期" />
+        <el-table-column label="日期"><template #default="{ row }">{{ row.handleDate || row.applyDate || '-' }}</template></el-table-column>
         <el-table-column prop="remark" label="备注" />
       </el-table>
     </div>
