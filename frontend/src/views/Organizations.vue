@@ -3,10 +3,12 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { organizationApi, personApi } from '../api'
+import OrgTreeNode from '../components/OrgTreeNode.vue'
 
 const router = useRouter()
 const tree = ref([])
 const flatOrgs = ref([])
+const expandedOrgIds = ref(new Set())
 const personCounts = ref({})
 const peopleByOrg = ref({})
 const keyword = ref('')
@@ -44,19 +46,28 @@ async function loadAllPeople() {
   peopleByOrg.value = map
 }
 async function loadPeopleByKeyword() {
-  if (!keyword.value) { loadAllPeople(); return }
+  if (!keyword.value) { loadAllPeople(); collapseAll(); return }
   loading.value = true
   try {
     const all = await personApi.search(keyword.value)
     const map = {}
     for (const p of all || []) { (map[p.orgId] ||= []).push(p) }
     peopleByOrg.value = map
+    expandAll()
   } catch { peopleByOrg.value = {} } finally { loading.value = false }
 }
 function flatten(nodes, out = []) {
   for (const n of nodes || []) { out.push(n); flatten(n.children, out) }
   return out
 }
+function toggleOrg(id) {
+  const next = new Set(expandedOrgIds.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  expandedOrgIds.value = next
+}
+function expandAll() { expandedOrgIds.value = new Set(flatOrgs.value.map(o => o.id)) }
+function collapseAll() { expandedOrgIds.value = new Set() }
 
 function viewOrg(node) {
   selectedOrg.value = node
@@ -167,7 +178,10 @@ onMounted(load)
             <el-button link @click="router.push('/system')">系统管理</el-button>
           </div>
           <div class="am-toolbar">
-            <span style="font-weight:700">组织架构</span><div class="spacer"></div>
+            <span style="font-weight:700">组织架构</span>
+            <el-button link size="small" @click="expandAll">全部展开</el-button>
+            <el-button link size="small" @click="collapseAll">全部折叠</el-button>
+            <div class="spacer"></div>
             <el-button size="small" @click="exportPersons">导出</el-button>
             <el-button size="small" @click="importPersons">导入</el-button>
             <el-button size="small" type="success" @click="newOrg(null)">新增组织</el-button>
@@ -175,30 +189,21 @@ onMounted(load)
           </div>
           <div v-if="loading" class="am-card"><el-skeleton :rows="8" animated /></div>
           <div v-else>
-            <div v-for="node in tree" :key="node.id" class="org-node">
-              <div class="org-row" :class="{ active: selectedOrg?.id === node.id }" @click="viewOrg(node)">
-                <span :style="{ paddingLeft: '4px' }">🏢</span>
-                <span>{{ node.name }}</span>
-                <span class="am-muted" style="margin-left:auto">{{ personCounts[node.id] || 0 }}人</span>
-                <el-button link size="small" @click.stop="newOrg(node)">+组织</el-button>
-                <el-button link size="small" @click.stop="addPerson(node)">+人员</el-button>
-              </div>
-              <div v-for="child in node.children || []" :key="child.id" class="org-children">
-                <div class="org-row" :class="{ active: selectedOrg?.id === child.id }" @click="viewOrg(child)">
-                  <span style="padding-left: 20px">🏛️</span>
-                  <span>{{ child.name }}</span>
-                  <span class="am-muted" style="margin-left:auto">{{ personCounts[child.id] || 0 }}人</span>
-                  <el-button link size="small" @click.stop="newOrg(child)">+组织</el-button>
-                  <el-button link size="small" @click.stop="addPerson(child)">+人员</el-button>
-                </div>
-                <div v-for="p in peopleByOrg[child.id] || []" :key="p.id" class="person-row" @click="selectPerson(p)">
-                  <span style="padding-left: 44px">👤</span>
-                  <span>{{ p.name }} ({{ p.jobNumber || '-' }})</span>
-                  <span class="am-muted" style="margin-left:auto">{{ p.position }}</span>
-                </div>
-                <el-button link size="small" style="margin-left:44px" @click="addPerson(child)">+ 添加人员</el-button>
-              </div>
-            </div>
+            <OrgTreeNode
+              v-for="node in tree"
+              :key="node.id"
+              :node="node"
+              :expanded-ids="expandedOrgIds"
+              :selected-org-id="selectedOrg?.id"
+              :person-counts="personCounts"
+              :people-by-org="peopleByOrg"
+              :depth="0"
+              @view="viewOrg"
+              @new-org="newOrg"
+              @add-person="addPerson"
+              @select-person="selectPerson"
+              @toggle="toggleOrg"
+            />
           </div>
         </div>
       </el-col>
@@ -296,12 +301,3 @@ onMounted(load)
     </el-dialog>
   </div>
 </template>
-
-<style scoped>
-.org-row { display:flex; align-items:center; gap:6px; padding:6px 8px; cursor:pointer; border-radius:4px; }
-.org-row:hover { background:#f5f7fa; }
-.org-row.active { background:#e3f2fd; }
-.person-row { display:flex; align-items:center; gap:6px; padding:4px 8px; cursor:pointer; border-radius:4px; }
-.person-row:hover { background:#f5f7fa; }
-.org-children { margin-left: 6px; }
-</style>
