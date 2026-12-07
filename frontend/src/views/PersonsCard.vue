@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { operationApi, publicApi } from '../api'
+import { personApi } from '../api'
 
 const router = useRouter()
 const keyword = ref('')
@@ -47,17 +47,17 @@ async function doSearch() {
   loading.value = true
   message.value = '正在查询...'
   try {
-    const data = await publicApi.search(kw)
+    const persons = await personApi.search(kw)
     if (current !== searchSeq) return
-    const person = (data.persons || [])[0]
+    const person = (persons || [])[0]
     if (!person) {
       resetResult('未找到匹配的员工')
       return
     }
     selected.value = person
     const [assetResult, txResult] = await Promise.allSettled([
-      publicApi.personAssets(person.name),
-      operationApi.transactions({ keyword: person.name }),
+      personApi.personAssets(person.id),
+      personApi.personTransactions(person.id),
     ])
     if (current !== searchSeq) return
     assets.value = assetResult.status === 'fulfilled' ? (assetResult.value || []) : []
@@ -81,13 +81,14 @@ function modelOf(row) {
 
 const borrowDateMap = computed(() => {
   const map = {}
+  const pid = selected.value?.id
   const name = selected.value?.name || ''
   for (const tx of personTx.value) {
     const assetNo = tx.assetNo
     const date = tx.handleDate || tx.applyDate
-    if (!assetNo || !date || !name) continue
+    if (!assetNo || !date) continue
     const incoming = ['借用', '领用', '转让', '维修领用'].includes(tx.transactionType)
-      && String(tx.toUser || '').includes(name)
+      && (pid ? (tx.toPersonId === pid || (!tx.toPersonId && tx.toUser === name)) : tx.toUser === name)
     if (!incoming) continue
     if (!map[assetNo] || date > map[assetNo]) map[assetNo] = date
   }

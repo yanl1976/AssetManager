@@ -7,8 +7,12 @@ import com.tedri.assetmanager.common.BusinessException;
 import com.tedri.assetmanager.common.CrudController;
 import com.tedri.assetmanager.common.ErrorCode;
 import com.tedri.assetmanager.common.Result;
+import com.tedri.assetmanager.entity.Asset;
+import com.tedri.assetmanager.entity.AssetTransaction;
 import com.tedri.assetmanager.entity.Organization;
 import com.tedri.assetmanager.entity.Person;
+import com.tedri.assetmanager.mapper.AssetMapper;
+import com.tedri.assetmanager.mapper.AssetTransactionMapper;
 import com.tedri.assetmanager.mapper.PersonMapper;
 import com.tedri.assetmanager.security.DataScopeService;
 import com.tedri.assetmanager.security.LoginUser;
@@ -40,10 +44,15 @@ import java.util.Map;
 @RequestMapping("/api/v1/persons")
 public class PersonController extends CrudController<Person> {
     private final PersonMapper mapper;
+    private final AssetMapper assetMapper;
+    private final AssetTransactionMapper transactionMapper;
     private final DataScopeService dataScope;
 
-    public PersonController(PersonMapper mapper, DataScopeService dataScope) {
+    public PersonController(PersonMapper mapper, AssetMapper assetMapper,
+                            AssetTransactionMapper transactionMapper, DataScopeService dataScope) {
         this.mapper = mapper;
+        this.assetMapper = assetMapper;
+        this.transactionMapper = transactionMapper;
         this.dataScope = dataScope;
     }
 
@@ -62,6 +71,59 @@ public class PersonController extends CrudController<Person> {
         }
         wrapper.orderByAsc("id");
         return wrapper;
+    }
+
+    /** 员工卡片：按人员ID精确查领用资产；历史无ID时回退姓名精确匹配。 */
+    @GetMapping("/{id}/assets")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('PERM_basic_list','PERM_asset_borrow','PERM_asset_list')")
+    public Result<List<Asset>> personAssets(@PathVariable Long id) {
+        Person person = mapper.selectById(id);
+        if (person == null) throw new BusinessException(ErrorCode.NOT_FOUND, "人员不存在");
+        if (!dataScope.canAccessOrg(person.getOrgId())) throw new BusinessException(ErrorCode.DATA_SCOPE_DENIED, "超出数据权限范围");
+        LambdaQueryWrapper<Asset> wrapper = new LambdaQueryWrapper<>();
+        dataScope.applyAssetWrapper(wrapper, null, null);
+        wrapper.and(w -> w.eq(Asset::getKeeperPersonId, id));
+        if (person.getName() != null && !person.getName().isBlank()) {
+            wrapper.or().eq(Asset::getKeeper, person.getName());
+        }
+        wrapper.eq(Asset::getDeleted, 0).orderByDesc(Asset::getId);
+        return Result.ok(assetMapper.selectList(wrapper));
+    }
+
+    /** 员工卡片：按人员ID精确查关联流水；历史无ID时回退姓名精确匹配。 */
+    @GetMapping("/{id}/transactions")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('PERM_basic_list','PERM_asset_borrow','PERM_asset_list')")
+    public Result<List<AssetTransaction>> personTransactions(@PathVariable Long id) {
+        Person person = mapper.selectById(id);
+        if (person == null) throw new BusinessException(ErrorCode.NOT_FOUND, "人员不存在");
+        if (!dataScope.canAccessOrg(person.getOrgId())) throw new BusinessException(ErrorCode.DATA_SCOPE_DENIED, "超出数据权限范围");
+        LambdaQueryWrapper<AssetTransaction> wrapper = new LambdaQueryWrapper<>();
+        wrapper.and(w -> w.eq(AssetTransaction::getToPersonId, id).or().eq(AssetTransaction::getFromPersonId, id));
+        if (person.getName() != null && !person.getName().isBlank()) {
+            wrapper.or(w -> w.eq(AssetTransaction::getToUser, person.getName()).or().eq(AssetTransaction::getFromUser, person.getName()));
+        }
+        wrapper.orderByDesc(AssetTransaction::getId);
+        return Result.ok(transactionMapper.selectList(wrapper));
+    }
+
+    /** 人员搜索（需登录，带数据作用域），供各业务选人使用。 */
+    @GetMapping("/search")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('PERM_basic_list','PERM_basic_edit','PERM_asset_borrow','PERM_asset_edit')")
+    public Result<List<Person>> search(@RequestParam(required = false) String keyword) {
+        LambdaQueryWrapper<Person> wrapper = new LambdaQueryWrapper<>();
+        java.util.Set<Long> orgs = dataScope.visibleOrgIds();
+        if (orgs != null) {
+            if (orgs.isEmpty()) wrapper.eq(Person::getId, -1L);
+            else wrapper.in(Person::getOrgId, orgs);
+        }
+        String kw = keyword == null ? "" : keyword.trim();
+        if (!kw.isEmpty()) {
+            wrapper.and(w -> w.like(Person::getName, kw).or().like(Person::getJobNumber, kw));
+        }
+        wrapper.orderByAsc(Person::getId).last("LIMIT 50");
+        List<Person> rows = mapper.selectList(wrapper);
+        fillOrgName(rows);
+        return Result.ok(rows);
     }
 
     /** 按组织精确查询人员（旧系统语义：人员挂在具体 org_id 下）。 */

@@ -18,6 +18,8 @@ public class AssetTransaction extends BaseEntity {
     private String toStatus;
     private String fromUser;
     private String toUser;
+    private Long fromPersonId;
+    private Long toPersonId;
     private String fromDept;
     private String toDept;
     private Long fromOrg;

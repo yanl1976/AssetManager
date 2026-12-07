@@ -2,7 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { assetApi, genericApi, operationApi, organizationApi, publicApi, reportApi } from '../api'
+import { assetApi, genericApi, operationApi, organizationApi, publicApi, personApi, reportApi } from '../api'
 import { useUserStore } from '../store/user'
 
 const router = useRouter()
@@ -206,8 +206,8 @@ async function saveDrawerEdit() {
 async function queryKeeper(keyword, callback) {
   if (!keyword) { callback([]); return }
   try {
-    const data = await publicApi.search(keyword)
-    callback((data.persons || []).map(p => ({ ...p, value: p.name })))
+    const data = await personApi.search(keyword)
+    callback((data || []).map(p => ({ ...p, value: p.name })))
   } catch { callback([]) }
 }
 function pickKeeper(person) {
@@ -236,10 +236,11 @@ function openAction(type, row) {
 
 async function searchPerson(kw) {
   if (!kw) { personResults.value = []; return }
-  try { personResults.value = (await publicApi.search(kw)).persons || [] } catch { personResults.value = [] }
+  try { personResults.value = await personApi.search(kw) || [] } catch { personResults.value = [] }
 }
 function pickPerson(person) {
   actionForm.value.toUser = person.name
+  actionForm.value.toPersonId = person.id || null
   actionForm.value.toDept = person.dept || person.orgName || ''
   personResults.value = []
 }
@@ -249,7 +250,7 @@ async function submitAction() {
   try {
     if (actionType.value === 'borrow') {
       if (!actionForm.value.toUser) { ElMessage.warning('请输入借用人'); return }
-      await operationApi.borrow({ assetId: a.id, toUser: actionForm.value.toUser, toDept: actionForm.value.toDept, applyDate: actionForm.value.borrowDate, remark: actionForm.value.remark })
+      await operationApi.borrow({ assetId: a.id, toUser: actionForm.value.toUser, toPersonId: actionForm.value.toPersonId, toDept: actionForm.value.toDept, applyDate: actionForm.value.borrowDate, remark: actionForm.value.remark })
       ElMessage.success('借用已提交')
     } else if (actionType.value === 'return') {
       await operationApi.returnAsset({ assetId: a.id, handler: actionForm.value.handler || '张东', handleDate: actionForm.value.returnDate, remark: actionForm.value.remark })
@@ -279,10 +280,11 @@ function openTransfer(row) {
 }
 async function searchTransferPerson(kw) {
   if (!kw) { transferPersonResults.value = []; return }
-  try { transferPersonResults.value = (await publicApi.search(kw)).persons || [] } catch { transferPersonResults.value = [] }
+  try { transferPersonResults.value = await personApi.search(kw) || [] } catch { transferPersonResults.value = [] }
 }
 function pickTransferPerson(person) {
   transferForm.value.toKeeper = person.name
+  transferForm.value.toPersonId = person.id || null
   transferForm.value.toDept = person.dept || person.orgName || ''
   transferPersonResults.value = []
 }
@@ -292,6 +294,7 @@ async function submitTransfer() {
     await operationApi.transfer({
       assetId: transferForm.value.assetId,
       toUser: transferForm.value.toKeeper,
+      toPersonId: transferForm.value.toPersonId,
       toDept: transferForm.value.toDept,
       applyDate: transferForm.value.transferDate,
       remark: transferForm.value.remark,

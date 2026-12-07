@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { genericApi, publicApi } from '../api'
+import { genericApi, publicApi, personApi } from '../api'
 
 const router = useRouter()
 const tree = ref([])
@@ -47,7 +47,7 @@ async function remove(row) {
 }
 function openManagers(row) { managerCat.value = row; managerKeyword.value = ''; managers.value = []; managerVisible.value = true; searchManagers() }
 async function searchManagers() {
-  try { managers.value = (await publicApi.search(managerKeyword.value)).persons || [] } catch { managers.value = [] }
+  try { managers.value = await personApi.search(managerKeyword.value) || [] } catch { managers.value = [] }
 }
 function assetTypeLabel(t) { return { 'tool': '工具类', 'device': '设备类', 'fixed': '固定资产', 'consumable': '消耗品' }[t] || t || '-' }
 

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { genericApi, stockApi, publicApi } from '../api'
+import { genericApi, stockApi, publicApi, personApi } from '../api'
 import OrgFilter from '../components/OrgFilter.vue'
 
 const tab = ref('list')
@@ -116,7 +116,7 @@ async function submitIn() {
 }
 async function searchOutUser() {
   if (!outForm.value.userKeyword) { personOptions.value = []; return }
-  try { personOptions.value = (await publicApi.search(outForm.value.userKeyword)).persons || [] } catch { personOptions.value = [] }
+  try { personOptions.value = await personApi.search(outForm.value.userKeyword) || [] } catch { personOptions.value = [] }
 }
 function pickOutUser(p) { outForm.value.personName = p.name; outForm.value.personId = p.id; outForm.value.userKeyword = ''; personOptions.value = [] }
 async function searchOutItem() {

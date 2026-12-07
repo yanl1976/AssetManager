@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { operationApi, publicApi, genericApi } from '../api'
+import { operationApi, publicApi, genericApi, personApi } from '../api'
 
 const router = useRouter()
 const assetNo = ref('')
@@ -50,9 +50,9 @@ function toggleAll() { selected.value.forEach(r => { r.checked = allChecked.valu
 
 async function searchPerson(kw) {
   if (!kw) { persons.value = []; return }
-  try { persons.value = (await publicApi.search(kw)).persons || [] } catch { persons.value = [] }
+  try { persons.value = await personApi.search(kw) || [] } catch { persons.value = [] }
 }
-function pickPerson(p) { form.value.toUser = p.name; form.value.toDept = p.dept || p.orgName || ''; persons.value = [] }
+function pickPerson(p) { form.value.toUser = p.name; form.value.toPersonId = p.id || null; form.value.toDept = p.dept || p.orgName || ''; persons.value = [] }
 
 function openConfirm() {
   if (!selected.value.filter(r => r.checked).length) { ElMessage.warning('请先勾选资产'); return }
@@ -65,7 +65,7 @@ async function confirmBorrow() {
   let ok = 0
   for (const row of rows) {
     try {
-      await operationApi.borrow({ assetId: row.id, toUser: form.value.toUser, toDept: form.value.toDept, applyDate: form.value.borrowDate, remark: form.value.remark, quantity: form.value.quantity })
+      await operationApi.borrow({ assetId: row.id, toUser: form.value.toUser, toPersonId: form.value.toPersonId, toDept: form.value.toDept, applyDate: form.value.borrowDate, remark: form.value.remark, quantity: form.value.quantity })
       ok++
     } catch (e) { ElMessage.error(`${row.assetNo}：${e.message || '借用失败'}`) }
   }

@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, ref } from 'vue'
-import { publicApi } from '../api'
+import { personApi } from '../api'
 import { useUserStore } from '../store/user'
 
 const userStore = useUserStore()
@@ -11,8 +11,7 @@ const loading = ref(false)
 async function search() {
   loading.value = true
   try {
-    const data = await publicApi.search(keyword.value)
-    persons.value = data.persons || []
+    persons.value = await personApi.search(keyword.value) || []
   } catch { persons.value = [] } finally { loading.value = false }
 }
 
@@ -22,6 +21,7 @@ function select(person) {
   if (window.opener && !window.opener.closed) {
     window.opener.postMessage({
       type: 'person_selected',
+      personId: person.id,
       name: person.name,
       jobNumber: person.jobNumber || '',
       orgName: person.orgName || '',

@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { assetApi, genericApi, operationApi, publicApi } from '../api'
+import { assetApi, genericApi, operationApi, publicApi, personApi } from '../api'
 import OrgFilter from '../components/OrgFilter.vue'
 
 const transactions = ref([])
@@ -17,10 +17,11 @@ const titles = { borrow: '借用登记', return: '归还登记', transfer: '转�
 
 async function searchPerson(kw) {
   if (!kw) { personResults.value = []; return }
-  try { personResults.value = (await publicApi.search(kw)).persons || [] } catch { personResults.value = [] }
+  try { personResults.value = await personApi.search(kw) || [] } catch { personResults.value = [] }
 }
 function pickPerson(p) {
   form.value.toUser = p.name
+  form.value.toPersonId = p.id || null
   form.value.toDept = p.dept || p.orgName || ''
   personResults.value = []
 }

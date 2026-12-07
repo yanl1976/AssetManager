@@ -192,8 +192,10 @@ public class AssetService {
         tx.setFromOrg(request.getFromOrg() != null ? request.getFromOrg() : asset.getOrgId());
         tx.setToOrg(request.getToOrg());
         tx.setFromUser(asset.getKeeper());
+        tx.setFromPersonId(asset.getKeeperPersonId());
         tx.setFromDept(asset.getDept());
         tx.setToUser(request.getToUser());
+        tx.setToPersonId(request.getToPersonId());
         tx.setToDept(request.getToDept() != null && !request.getToDept().isBlank()
                 ? request.getToDept() : resolveDept(request.getToUser()));
         tx.setApplyDate(request.getApplyDate() == null ? LocalDate.now() : request.getApplyDate());
@@ -213,6 +215,7 @@ public class AssetService {
         AssetTransaction tx = newTx(asset.getId(), "归还", STATUS_BORROWED, STATUS_IN_STOCK, pending);
         tx.setFromOrg(asset.getOrgId());
         tx.setFromUser(asset.getKeeper());
+        tx.setFromPersonId(asset.getKeeperPersonId());
         tx.setFromDept(asset.getDept());
         tx.setHandler(request.getHandler() != null && !request.getHandler().isBlank()
                 ? request.getHandler().trim() : operator());
@@ -234,8 +237,10 @@ public class AssetService {
         tx.setFromOrg(request.getFromOrg() != null ? request.getFromOrg() : asset.getOrgId());
         tx.setToOrg(request.getToOrg());
         tx.setFromUser(asset.getKeeper());
+        tx.setFromPersonId(asset.getKeeperPersonId());
         tx.setFromDept(asset.getDept());
         tx.setToUser(request.getToUser());
+        tx.setToPersonId(request.getToPersonId());
         tx.setToDept(request.getToDept() != null && !request.getToDept().isBlank()
                 ? request.getToDept() : resolveDept(request.getToUser()));
         tx.setApplyDate(request.getApplyDate() == null ? LocalDate.now() : request.getApplyDate());
@@ -312,7 +317,7 @@ public class AssetService {
         Asset asset = requireScoped(assetId);
         String before = asset.getStatus();
         asset.setStatus(status);
-        if (!keepKeeper) asset.setKeeper(null);
+        if (!keepKeeper) { asset.setKeeper(null); asset.setKeeperPersonId(null); }
         assetMapper.updateById(asset);
         AssetTransaction tx = newTx(assetId, transactionType, before, status);
         tx.setFromUser(fromUser);
@@ -330,6 +335,7 @@ public class AssetService {
         asset.setStatus(existing.getStatus());
         asset.setStatusId(existing.getStatusId());
         asset.setKeeper(existing.getKeeper());
+        asset.setKeeperPersonId(existing.getKeeperPersonId());
         asset.setDept(existing.getDept());
         asset.setDeleted(existing.getDeleted());
         assetMapper.updateById(asset);
@@ -406,15 +412,18 @@ public class AssetService {
         if ("借用".equals(type)) {
             asset.setStatus(tx.getToStatus());
             if (tx.getToUser() != null) asset.setKeeper(tx.getToUser());
+            asset.setKeeperPersonId(tx.getToPersonId());
             if (tx.getToDept() != null) asset.setDept(tx.getToDept());
             if (tx.getToOrg() != null) asset.setOrgId(tx.getToOrg());
         } else if ("归还".equals(type)) {
             asset.setStatus(STATUS_IN_STOCK);
             asset.setKeeper(null);
+            asset.setKeeperPersonId(null);
             if (tx.getToDept() != null && !tx.getToDept().isBlank()) asset.setDept(tx.getToDept());
         } else if ("转让".equals(type)) {
             if (tx.getToOrg() != null) asset.setOrgId(tx.getToOrg());
             if (tx.getToUser() != null) asset.setKeeper(tx.getToUser());
+            asset.setKeeperPersonId(tx.getToPersonId());
             if (tx.getToDept() != null) asset.setDept(tx.getToDept());
         }
         assetMapper.updateById(asset);

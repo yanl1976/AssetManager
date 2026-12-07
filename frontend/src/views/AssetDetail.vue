@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { assetApi, genericApi, operationApi, publicApi } from '../api'
+import { assetApi, genericApi, operationApi, publicApi, personApi } from '../api'
 import { useUserStore } from '../store/user'
 
 const route = useRoute()
@@ -68,10 +68,11 @@ function openRepair() {
 }
 async function searchPerson(kw) {
   if (!kw) { personResults.value = []; return }
-  try { personResults.value = (await publicApi.search(kw)).persons || [] } catch { personResults.value = [] }
+  try { personResults.value = await personApi.search(kw) || [] } catch { personResults.value = [] }
 }
 function pickPerson(p) {
   borrowForm.value.toUser = p.name
+  borrowForm.value.toPersonId = p.id || null
   borrowForm.value.toDept = p.dept || p.orgName || ''
   personResults.value = []
 }
@@ -101,7 +102,7 @@ function typeTag(t) {
 async function doBorrow() {
   if (!borrowForm.value.toUser) { ElMessage.warning('请输入借用人'); return }
   try {
-    await operationApi.borrow({ assetId: asset.value.id, toUser: borrowForm.value.toUser, toDept: borrowForm.value.toDept, applyDate: borrowForm.value.borrowDate, remark: borrowForm.value.remark })
+    await operationApi.borrow({ assetId: asset.value.id, toUser: borrowForm.value.toUser, toPersonId: borrowForm.value.toPersonId, toDept: borrowForm.value.toDept, applyDate: borrowForm.value.borrowDate, remark: borrowForm.value.remark })
     ElMessage.success('借用已提交'); borrowVisible.value = false; load()
   } catch (e) { ElMessage.error(e.message || '借用失败') }
 }

@@ -33,6 +33,7 @@ public final class Requests {
         @NotNull(message = "资产ID不能为空")
         private Long assetId;
         private String toUser;
+        private Long toPersonId;
         private String toDept;
         private Long fromOrg;
         private Long toOrg;

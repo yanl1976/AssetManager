@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { assetApi, genericApi, publicApi } from '../api'
+import { assetApi, genericApi, publicApi, personApi } from '../api'
 import { useUserStore } from '../store/user'
 
 const route = useRoute()
@@ -35,10 +35,11 @@ async function loadOptions() {
 }
 
 async function searchPerson() {
-  try { persons.value = (await publicApi.search(personKeyword.value)).persons || [] } catch { persons.value = [] }
+  try { persons.value = await personApi.search(personKeyword.value) || [] } catch { persons.value = [] }
 }
 function selectPerson(p) {
   form.value.keeper = p.name
+  form.value.keeperPersonId = p.id || null
   const dept = p.dept || p.orgName || ''
   if (dept) form.value.dept = dept
 }
@@ -54,6 +55,7 @@ function openPersonPopup() {
 function onPersonMessage(event) {
   if (event.data?.type === 'person_selected' && event.data.name) {
     form.value.keeper = event.data.name
+    form.value.keeperPersonId = event.data.personId || null
     if (event.data.dept) form.value.dept = event.data.dept
     if (!persons.value.some(p => p.name === event.data.name)) persons.value.push({ name: event.data.name, dept: event.data.dept })
   }

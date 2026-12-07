@@ -62,12 +62,14 @@ export const stockApi = {
 
 export const personApi = {
   byOrg: (orgId, keyword) => request.get('/persons/by-org', { params: { orgId, keyword } }),
-  search: (keyword) => request.get('/persons/by-org', { params: { orgId: 0, keyword } }),
+  search: (keyword) => request.get('/persons/search', { params: { keyword } }),
   list: () => request.get('/persons/list'),
   countsByOrg: () => request.get('/persons/counts-by-org'),
   create: (data) => request.post('/persons', data),
   update: (id, data) => request.put(`/persons/${id}`, data),
   remove: (id) => request.delete(`/persons/${id}`),
+  personAssets: (id) => request.get(`/persons/${id}/assets`),
+  personTransactions: (id) => request.get(`/persons/${id}/transactions`),
   exportCsv: () => request.get('/persons/export', { responseType: 'blob' }),
   importCsv: (file) => {
     const form = new FormData(); form.append('file', file)

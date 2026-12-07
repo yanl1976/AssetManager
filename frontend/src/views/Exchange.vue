@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { operationApi, publicApi, stockApi } from '../api'
+import { operationApi, publicApi, stockApi, personApi } from '../api'
 import { useUserStore } from '../store/user'
 
 const router = useRouter()
@@ -26,7 +26,7 @@ const keepers = computed(() => {
 })
 
 async function searchEmployee() {
-  try { persons.value = (await publicApi.search(employeeKeyword.value)).persons || [] }
+  try { persons.value = await personApi.search(employeeKeyword.value) || [] }
   catch { persons.value = [] }
 }
 

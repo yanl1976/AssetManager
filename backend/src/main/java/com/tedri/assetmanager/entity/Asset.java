@@ -38,6 +38,8 @@ public class Asset extends BaseEntity {
     @TableField(updateStrategy = FieldStrategy.IGNORED)
     private String keeper;
     @TableField(updateStrategy = FieldStrategy.IGNORED)
+    private Long keeperPersonId;
+    @TableField(updateStrategy = FieldStrategy.IGNORED)
     private String dept;
     private String qrCode;
     private String barcode;
