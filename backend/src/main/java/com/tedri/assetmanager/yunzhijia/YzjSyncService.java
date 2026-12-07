@@ -145,7 +145,7 @@ public class YzjSyncService {
         org.setParentId(parentId);
         org.setLevel(level);
         org.setYzjDeptId(yzjId);
-        org.setOrgType(num(row, "businessUnit") == 1 ? "COMPANY" : (level == 1 ? "GROUP" : "DEPT"));
+        org.setOrgType(parentId == null ? "GROUP" : (num(row, "businessUnit") == 1 ? "COMPANY" : "DEPT"));
         org.setStatus("active");
         boolean created = org.getId() == null;
         if (created) organizationMapper.insert(org);
