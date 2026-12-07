@@ -261,8 +261,7 @@ onMounted(load)
                 <el-col :span="12">
                   <el-form-item label="状态">
                     <el-select v-model="personForm.status" style="width:100%">
-                      <el-option label="在职" value="在职" /><el-option label="离职" value="离职" />
-                      <el-option label="active" value="active" /><el-option label="inactive" value="inactive" />
+                      <el-option label="在职" value="active" /><el-option label="离职" value="inactive" />
                     </el-select>
                   </el-form-item>
                 </el-col>

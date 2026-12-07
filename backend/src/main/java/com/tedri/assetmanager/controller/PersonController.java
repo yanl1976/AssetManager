@@ -204,7 +204,7 @@ public class PersonController extends CrudController<Person> {
                     .append(cell(person.getPosition())).append(',')
                     .append(cell(person.getPhone())).append(',')
                     .append(cell(person.getEmail())).append(',')
-                    .append(cell(person.getStatus())).append(',')
+                    .append(cell(statusLabel(person.getStatus()))).append(',')
                     .append(cell(person.getOrgId())).append('\n');
         }
         return ResponseEntity.ok()
@@ -235,7 +235,7 @@ public class PersonController extends CrudController<Person> {
             person.setPhone(value(row, headers, "电话", "phone"));
             person.setEmail(value(row, headers, "邮箱", "email"));
             String status = value(row, headers, "状态", "status");
-            person.setStatus(status.isBlank() ? "active" : status);
+            person.setStatus(normalizeStatus(status));
             String org = value(row, headers, "组织ID", "orgId");
             if (!org.isBlank()) {
                 try { person.setOrgId(Long.valueOf(org)); }
@@ -290,6 +290,19 @@ public class PersonController extends CrudController<Person> {
         if (existing == null) throw new BusinessException(ErrorCode.NOT_FOUND);
         if (!allowedOrg(existing.getOrgId())) throw new BusinessException(ErrorCode.DATA_SCOPE_DENIED, "超出数据权限范围");
         return super.delete(id);
+    }
+
+    private static String normalizeStatus(String status) {
+        if (status == null || status.isBlank()) return "active";
+        if ("在职".equals(status)) return "active";
+        if ("离职".equals(status)) return "inactive";
+        return status;
+    }
+
+    private static String statusLabel(String status) {
+        if ("inactive".equals(status)) return "离职";
+        if ("active".equals(status) || status == null || status.isBlank()) return "在职";
+        return status;
     }
 
     private static String value(String[] row, Map<String, Integer> headers, String zh, String en) {
