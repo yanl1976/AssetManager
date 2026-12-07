@@ -60,6 +60,11 @@ export const stockApi = {
   records: (params) => request.get('/stock/records', { params }),
 }
 
+export const personApi = {
+  byOrg: (orgId, keyword) => request.get('/persons/by-org', { params: { orgId, keyword } }),
+  countsByOrg: () => request.get('/persons/counts-by-org'),
+}
+
 export const organizationApi = {
   tree: () => request.get('/organizations/tree'),
   scope: () => request.get('/organizations/scope'),

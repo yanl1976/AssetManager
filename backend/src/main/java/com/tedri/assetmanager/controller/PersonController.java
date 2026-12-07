@@ -7,8 +7,10 @@ import com.tedri.assetmanager.common.BusinessException;
 import com.tedri.assetmanager.common.CrudController;
 import com.tedri.assetmanager.common.ErrorCode;
 import com.tedri.assetmanager.common.Result;
+import com.tedri.assetmanager.entity.Organization;
 import com.tedri.assetmanager.entity.Person;
 import com.tedri.assetmanager.mapper.PersonMapper;
+import com.tedri.assetmanager.security.DataScopeService;
 import com.tedri.assetmanager.security.LoginUser;
 import com.tedri.assetmanager.security.SecurityUtils;
 import org.springframework.http.HttpHeaders;
@@ -16,8 +18,12 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -34,9 +40,11 @@ import java.util.Map;
 @RequestMapping("/api/v1/persons")
 public class PersonController extends CrudController<Person> {
     private final PersonMapper mapper;
+    private final DataScopeService dataScope;
 
-    public PersonController(PersonMapper mapper) {
+    public PersonController(PersonMapper mapper, DataScopeService dataScope) {
         this.mapper = mapper;
+        this.dataScope = dataScope;
     }
 
     @Override
@@ -47,12 +55,65 @@ public class PersonController extends CrudController<Person> {
     @Override
     protected QueryWrapper<Person> queryWrapper() {
         QueryWrapper<Person> wrapper = new QueryWrapper<>();
-        LoginUser user = SecurityUtils.currentUser();
-        if (user != null && !SecurityUtils.isAdmin() && !user.getOrgIds().isEmpty()) {
-            wrapper.in("org_id", user.getOrgIds());
+        java.util.Set<Long> orgs = dataScope.visibleOrgIds();
+        if (orgs != null) {
+            if (orgs.isEmpty()) wrapper.eq("id", -1L);
+            else wrapper.in("org_id", orgs);
         }
         wrapper.orderByAsc("id");
         return wrapper;
+    }
+
+    /** 按组织查询人员（含下级组织），用于组织架构页“查看人员”。 */
+    @GetMapping("/by-org")
+    @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('PERM_basic_list','PERM_basic_edit')")
+    public Result<List<Person>> byOrg(@RequestParam Long orgId,
+                                      @RequestParam(required = false) String keyword) {
+        if (!dataScope.canAccessOrg(orgId)) throw new BusinessException(ErrorCode.DATA_SCOPE_DENIED, "超出数据权限范围");
+        java.util.Set<Long> orgIds = visibleOrgUnder(orgId);
+        LambdaQueryWrapper<Person> wrapper = new LambdaQueryWrapper<>();
+        wrapper.in(Person::getOrgId, orgIds);
+        if (keyword != null && !keyword.isBlank()) {
+            wrapper.and(w -> w.like(Person::getName, keyword).or().like(Person::getJobNumber, keyword));
+        }
+        wrapper.orderByAsc(Person::getId);
+        List<Person> rows = mapper.selectList(wrapper);
+        fillOrgName(rows);
+        return Result.ok(rows);
+    }
+
+    /** 各组织（含下级）人员数，用于组织架构页人数列。 */
+    @GetMapping("/counts-by-org")
+    public Result<Map<Long, Integer>> countsByOrg() {
+        Map<Long, Integer> result = new LinkedHashMap<>();
+        List<Person> all = mapper.selectList(queryWrapper());
+        for (Organization org : dataScope.visibleOrganizations()) {
+            java.util.Set<Long> ids = visibleOrgUnder(org.getId());
+            int count = 0;
+            for (Person p : all) if (p.getOrgId() != null && ids.contains(p.getOrgId())) count++;
+            result.put(org.getId(), count);
+        }
+        return Result.ok(result);
+    }
+
+    private java.util.Set<Long> visibleOrgUnder(Long rootId) {
+        java.util.List<Organization> all = dataScope.visibleOrganizations();
+        java.util.LinkedHashSet<Long> seeds = new java.util.LinkedHashSet<>();
+        seeds.add(rootId);
+        java.util.LinkedHashSet<Long> result = new java.util.LinkedHashSet<>();
+        java.util.Deque<Long> queue = new java.util.ArrayDeque<>(seeds);
+        while (!queue.isEmpty()) {
+            Long id = queue.poll();
+            if (id == null || !result.add(id)) continue;
+            for (Organization org : all) if (rootId.equals(org.getParentId())) queue.add(org.getId());
+        }
+        return result;
+    }
+
+    private void fillOrgName(List<Person> rows) {
+        Map<Long, String> names = new LinkedHashMap<>();
+        for (Organization org : dataScope.visibleOrganizations()) names.put(org.getId(), org.getName());
+        for (Person p : rows) p.setOrgName(names.get(p.getOrgId()));
     }
 
     @GetMapping("/export")
@@ -99,7 +160,10 @@ public class PersonController extends CrudController<Person> {
             String status = value(row, headers, "状态", "status");
             person.setStatus(status.isBlank() ? "active" : status);
             String org = value(row, headers, "组织ID", "orgId");
-            if (!org.isBlank()) person.setOrgId(Long.valueOf(org));
+            if (!org.isBlank()) {
+                try { person.setOrgId(Long.valueOf(org)); }
+                catch (NumberFormatException e) { throw new BusinessException(ErrorCode.BAD_REQUEST, "第 " + (r + 1) + " 行组织ID非法：" + org); }
+            }
             if (!allowedOrg(person.getOrgId())) {
                 skipped++;
                 continue;
@@ -120,9 +184,38 @@ public class PersonController extends CrudController<Person> {
     }
 
     private boolean allowedOrg(Long orgId) {
-        LoginUser user = SecurityUtils.currentUser();
-        return SecurityUtils.isAdmin() || orgId == null || user == null
-                || user.getOrgIds().isEmpty() || user.getOrgIds().contains(orgId);
+        if (orgId == null) return false;
+        return dataScope.canAccessOrg(orgId);
+    }
+
+    @Override
+    @PostMapping
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_basic_edit')")
+    public Result<Long> create(@RequestBody Person entity) {
+        if (!allowedOrg(entity.getOrgId())) throw new BusinessException(ErrorCode.DATA_SCOPE_DENIED, "超出数据权限范围");
+        return super.create(entity);
+    }
+
+    @Override
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_basic_edit')")
+    public Result<Void> update(@PathVariable Long id, @RequestBody Person entity) {
+        Person existing = mapper.selectById(id);
+        if (existing == null) throw new BusinessException(ErrorCode.NOT_FOUND);
+        if (!allowedOrg(existing.getOrgId()) || !allowedOrg(entity.getOrgId())) {
+            throw new BusinessException(ErrorCode.DATA_SCOPE_DENIED, "超出数据权限范围");
+        }
+        return super.update(id, entity);
+    }
+
+    @Override
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_basic_edit')")
+    public Result<Void> delete(@PathVariable Long id) {
+        Person existing = mapper.selectById(id);
+        if (existing == null) throw new BusinessException(ErrorCode.NOT_FOUND);
+        if (!allowedOrg(existing.getOrgId())) throw new BusinessException(ErrorCode.DATA_SCOPE_DENIED, "超出数据权限范围");
+        return super.delete(id);
     }
 
     private static String value(String[] row, Map<String, Integer> headers, String zh, String en) {

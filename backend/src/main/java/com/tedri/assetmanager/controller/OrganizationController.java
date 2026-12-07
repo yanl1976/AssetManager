@@ -9,8 +9,10 @@ import com.tedri.assetmanager.common.ErrorCode;
 import com.tedri.assetmanager.common.Result;
 import com.tedri.assetmanager.entity.Asset;
 import com.tedri.assetmanager.entity.Organization;
+import com.tedri.assetmanager.entity.Person;
 import com.tedri.assetmanager.mapper.AssetMapper;
 import com.tedri.assetmanager.mapper.OrganizationMapper;
+import com.tedri.assetmanager.mapper.PersonMapper;
 import com.tedri.assetmanager.security.DataScopeService;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,11 +33,14 @@ import java.util.Map;
 public class OrganizationController extends CrudController<Organization> {
     private final OrganizationMapper mapper;
     private final AssetMapper assetMapper;
+    private final PersonMapper personMapper;
     private final DataScopeService dataScope;
 
-    public OrganizationController(OrganizationMapper mapper, AssetMapper assetMapper, DataScopeService dataScope) {
+    public OrganizationController(OrganizationMapper mapper, AssetMapper assetMapper,
+                                  PersonMapper personMapper, DataScopeService dataScope) {
         this.mapper = mapper;
         this.assetMapper = assetMapper;
+        this.personMapper = personMapper;
         this.dataScope = dataScope;
     }
 
@@ -63,9 +68,9 @@ public class OrganizationController extends CrudController<Organization> {
         Map<Long, Map<String, Object>> byId = new LinkedHashMap<>();
         for (Organization org : organizations) {
             Map<String, Object> node = new LinkedHashMap<>();
-            node.put("id", String.valueOf(org.getId()));
+            node.put("id", org.getId());
             node.put("name", org.getName());
-            node.put("parentId", org.getParentId() == null ? null : String.valueOf(org.getParentId()));
+            node.put("parentId", org.getParentId());
             node.put("level", org.getLevel());
             node.put("code", org.getCode());
             node.put("orgType", org.getOrgType());
@@ -91,6 +96,7 @@ public class OrganizationController extends CrudController<Organization> {
     @Override
     @PostMapping
     public Result<Long> create(@RequestBody Organization entity) {
+        validate(entity);
         if (entity.getParentId() == null && !dataScope.isAdmin()) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "仅管理员可创建顶级组织");
         }
@@ -105,14 +111,46 @@ public class OrganizationController extends CrudController<Organization> {
     @PutMapping("/{id}")
     public Result<Void> update(@PathVariable Long id, @RequestBody Organization entity) {
         requireScope(id);
+        validate(entity);
         if (entity.getParentId() != null) {
             if (entity.getParentId().equals(id)) throw new BusinessException(ErrorCode.BAD_REQUEST, "父组织不能是自己");
             requireScope(entity.getParentId());
+            if (isDescendant(entity.getParentId(), id)) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "父组织不能是自己的下级，否则会形成环路");
+            }
         }
         entity.setId(id);
         entity.setLevel(resolveLevel(entity.getParentId()));
         mapper.updateById(entity);
         return Result.ok();
+    }
+
+    private void validate(Organization entity) {
+        if (entity.getName() == null || entity.getName().isBlank()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "组织名称必填");
+        }
+        if (entity.getOrgType() != null && !entity.getOrgType().isBlank()
+                && !java.util.List.of("GROUP", "COMPANY", "DEPT").contains(entity.getOrgType())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "组织类型必须为 GROUP/COMPANY/DEPT");
+        }
+        if (entity.getStatus() != null && !entity.getStatus().isBlank()
+                && !java.util.List.of("active", "disabled").contains(entity.getStatus())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "组织状态必须为 active/disabled");
+        }
+        if (entity.getStatus() == null || entity.getStatus().isBlank()) entity.setStatus("active");
+        if (entity.getOrgType() == null || entity.getOrgType().isBlank()) entity.setOrgType("DEPT");
+    }
+
+    /** parentCandidate 是否是 orgId 的后代（沿 parent 链向上查找）。 */
+    private boolean isDescendant(Long parentCandidate, Long orgId) {
+        Long cursor = parentCandidate;
+        java.util.Set<Long> visited = new java.util.HashSet<>();
+        while (cursor != null && visited.add(cursor)) {
+            if (cursor.equals(orgId)) return true;
+            Organization parent = mapper.selectById(cursor);
+            cursor = parent == null ? null : parent.getParentId();
+        }
+        return false;
     }
 
     @Override
@@ -123,6 +161,8 @@ public class OrganizationController extends CrudController<Organization> {
         if (children != null && children > 0) throw new BusinessException(ErrorCode.CONFLICT, "存在下级组织，不能删除");
         Long assets = assetMapper.selectCount(new LambdaQueryWrapper<Asset>().eq(Asset::getOrgId, id));
         if (assets != null && assets > 0) throw new BusinessException(ErrorCode.CONFLICT, "组织下存在资产，不能删除");
+        Long persons = personMapper.selectCount(new LambdaQueryWrapper<Person>().eq(Person::getOrgId, id));
+        if (persons != null && persons > 0) throw new BusinessException(ErrorCode.CONFLICT, "组织下存在人员，不能删除");
         mapper.deleteById(id);
         return Result.ok();
     }
