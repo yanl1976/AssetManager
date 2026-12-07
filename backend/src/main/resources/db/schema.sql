@@ -19,10 +19,12 @@ CREATE TABLE IF NOT EXISTS organization (
     code VARCHAR(64),
     status VARCHAR(32) DEFAULT 'active',
     org_type VARCHAR(32) DEFAULT 'DEPT',
+    yzj_dept_id VARCHAR(64),
     created_at DATETIME, updated_at DATETIME,
     created_by VARCHAR(64), updated_by VARCHAR(64), deleted TINYINT DEFAULT 0,
     CONSTRAINT uk_org_legacy UNIQUE (legacy_id),
-    CONSTRAINT uk_org_code UNIQUE (code, deleted)
+    CONSTRAINT uk_org_code UNIQUE (code, deleted),
+    CONSTRAINT uk_org_yzj_dept UNIQUE (yzj_dept_id)
 );
 
 CREATE TABLE IF NOT EXISTS asset_category (
@@ -74,11 +76,12 @@ CREATE TABLE IF NOT EXISTS person (
     org_id BIGINT, dept VARCHAR(128), position VARCHAR(128),
     phone VARCHAR(64), email VARCHAR(128),
     status VARCHAR(32) DEFAULT 'active',
-    group_id BIGINT, job_number VARCHAR(64),
+    group_id BIGINT, job_number VARCHAR(64), yzj_open_id VARCHAR(64),
     created_at DATETIME, updated_at DATETIME,
     created_by VARCHAR(64), updated_by VARCHAR(64), deleted TINYINT DEFAULT 0,
     CONSTRAINT uk_person_legacy UNIQUE (legacy_id),
-    CONSTRAINT uk_person_job_number UNIQUE (job_number, deleted)
+    CONSTRAINT uk_person_job_number UNIQUE (job_number, deleted),
+    CONSTRAINT uk_person_yzj_open UNIQUE (yzj_open_id)
 );
 
 CREATE TABLE IF NOT EXISTS asset (

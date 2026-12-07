@@ -42,6 +42,10 @@ services:
       APP_BACKUP_DIR: /app/backups
       UPLOAD_HOST_DIR: ${UPLOAD_HOST_DIR}
       BACKUP_HOST_DIR: ${BACKUP_HOST_DIR}
+      YZJ_BASE_URL: ${YZJ_BASE_URL:-https://www.yunzhijia.com}
+      YZJ_ECP_ID: ${YZJ_ECP_ID:-}
+      YZJ_CONTACT_SECRET: ${YZJ_CONTACT_SECRET:-}
+      YZJ_ORG_SECRET: ${YZJ_ORG_SECRET:-}
       TZ: Asia/Shanghai
     volumes:
       - ${UPLOAD_HOST_DIR}:/app/uploads

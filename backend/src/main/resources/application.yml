@@ -47,6 +47,11 @@ app:
   version: ${ASSET_VERSION:1.0.0}
   system-name: ${SYSTEM_NAME:企业资产管理系统}
   cors-origins: ${CORS_ORIGINS:*}
+  yzj:
+    base-url: ${YZJ_BASE_URL:https://www.yunzhijia.com}
+    ecp-id: ${YZJ_ECP_ID:}
+    contact-secret: ${YZJ_CONTACT_SECRET:}
+    org-secret: ${YZJ_ORG_SECRET:}
 
 logging:
   level:

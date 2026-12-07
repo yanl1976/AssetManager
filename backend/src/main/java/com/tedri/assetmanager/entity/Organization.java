@@ -15,4 +15,5 @@ public class Organization extends BaseEntity {
     private String code;
     private String status;
     private String orgType;
+    private String yzjDeptId;
 }

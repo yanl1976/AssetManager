@@ -19,6 +19,7 @@ public class Person extends BaseEntity {
     private String status;
     private Long groupId;
     private String jobNumber;
+    private String yzjOpenId;
     @TableField(exist = false)
     private String orgName;
 }
