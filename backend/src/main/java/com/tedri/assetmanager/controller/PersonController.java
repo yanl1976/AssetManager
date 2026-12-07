@@ -64,35 +64,50 @@ public class PersonController extends CrudController<Person> {
         return wrapper;
     }
 
-    /** 按组织查询人员（含下级组织），用于组织架构页“查看人员”。 */
+    /** 按组织精确查询人员（旧系统语义：人员挂在具体 org_id 下）。 */
     @GetMapping("/by-org")
     @PreAuthorize("hasRole('ADMIN') or hasAnyAuthority('PERM_basic_list','PERM_basic_edit')")
     public Result<List<Person>> byOrg(@RequestParam Long orgId,
                                       @RequestParam(required = false) String keyword) {
-        if (!dataScope.canAccessOrg(orgId)) throw new BusinessException(ErrorCode.DATA_SCOPE_DENIED, "超出数据权限范围");
-        java.util.Set<Long> orgIds = visibleOrgUnder(orgId);
+        boolean global = orgId != null && orgId == 0L;
+        if (!global && !dataScope.canAccessOrg(orgId)) throw new BusinessException(ErrorCode.DATA_SCOPE_DENIED, "超出数据权限范围");
         LambdaQueryWrapper<Person> wrapper = new LambdaQueryWrapper<>();
-        wrapper.in(Person::getOrgId, orgIds);
+        if (global) {
+            java.util.Set<Long> orgs = dataScope.visibleOrgIds();
+            if (orgs != null) {
+                if (orgs.isEmpty()) wrapper.eq(Person::getId, -1L);
+                else wrapper.in(Person::getOrgId, orgs);
+            }
+        } else {
+            wrapper.eq(Person::getOrgId, orgId);
+        }
         if (keyword != null && !keyword.isBlank()) {
             wrapper.and(w -> w.like(Person::getName, keyword).or().like(Person::getJobNumber, keyword));
         }
         wrapper.orderByAsc(Person::getId);
         List<Person> rows = mapper.selectList(wrapper);
         fillOrgName(rows);
+        fillGroupId(rows);
         return Result.ok(rows);
     }
 
-    /** 各组织（含下级）人员数，用于组织架构页人数列。 */
+    /** 人员所属集团（顶层组织）按 org_id 的父组织推导（生产数据 group_id 全为空）。 */
+    private void fillGroupId(List<Person> rows) {
+        Map<Long, Organization> orgMap = new LinkedHashMap<>();
+        for (Organization org : dataScope.visibleOrganizations()) orgMap.put(org.getId(), org);
+        for (Person p : rows) {
+            Organization org = orgMap.get(p.getOrgId());
+            if (org != null && org.getParentId() != null) p.setGroupId(org.getParentId());
+        }
+    }
+
+    /** 各组织直接所属人员数（按 org_id 精确统计，与旧系统人员行归属一致）。 */
     @GetMapping("/counts-by-org")
     public Result<Map<Long, Integer>> countsByOrg() {
         Map<Long, Integer> result = new LinkedHashMap<>();
         List<Person> all = mapper.selectList(queryWrapper());
-        for (Organization org : dataScope.visibleOrganizations()) {
-            java.util.Set<Long> ids = visibleOrgUnder(org.getId());
-            int count = 0;
-            for (Person p : all) if (p.getOrgId() != null && ids.contains(p.getOrgId())) count++;
-            result.put(org.getId(), count);
-        }
+        for (Organization org : dataScope.visibleOrganizations()) result.put(org.getId(), 0);
+        for (Person p : all) if (p.getOrgId() != null) result.merge(p.getOrgId(), 1, Integer::sum);
         return Result.ok(result);
     }
 
