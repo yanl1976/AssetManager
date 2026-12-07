@@ -267,7 +267,6 @@ public class PersonController extends CrudController<Person> {
 
     @Override
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_basic_edit')")
     public Result<Long> create(@RequestBody Person entity) {
         if (!allowedOrg(entity.getOrgId())) throw new BusinessException(ErrorCode.DATA_SCOPE_DENIED, "超出数据权限范围");
         return super.create(entity);
@@ -275,7 +274,6 @@ public class PersonController extends CrudController<Person> {
 
     @Override
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_basic_edit')")
     public Result<Void> update(@PathVariable Long id, @RequestBody Person entity) {
         Person existing = mapper.selectById(id);
         if (existing == null) throw new BusinessException(ErrorCode.NOT_FOUND);
@@ -287,7 +285,6 @@ public class PersonController extends CrudController<Person> {
 
     @Override
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_basic_edit')")
     public Result<Void> delete(@PathVariable Long id) {
         Person existing = mapper.selectById(id);
         if (existing == null) throw new BusinessException(ErrorCode.NOT_FOUND);
