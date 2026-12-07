@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { organizationApi, personApi } from '../api'
+import { organizationApi, personApi, yzjApi } from '../api'
 import OrgTreeNode from '../components/OrgTreeNode.vue'
 
 const router = useRouter()
@@ -13,6 +13,9 @@ const personCounts = ref({})
 const peopleByOrg = ref({})
 const keyword = ref('')
 const loading = ref(false)
+const syncing = ref(false)
+const syncResult = ref(null)
+const syncDialogVisible = ref(false)
 
 const selectedOrg = ref(null)
 const orgForm = ref({})
@@ -159,6 +162,20 @@ async function onImportFile(e) {
   e.target.value = ''
 }
 
+async function syncContacts() {
+  try {
+    await ElMessageBox.confirm('从云之家拉取组织与人员，按 openId/工号增量匹配；不会删除现有数据，离职人员将置为停用。确认同步？', '同步云之家', { type: 'warning' })
+  } catch { return }
+  syncing.value = true
+  try {
+    const r = await yzjApi.syncContacts()
+    syncResult.value = r
+    syncDialogVisible.value = true
+    load()
+  } catch (e) { ElMessage.error(e.message || '同步失败') }
+  finally { syncing.value = false }
+}
+
 function orgLabel(id) { return flatOrgs.value.find(o => o.id === id)?.name || '' }
 
 onMounted(load)
@@ -175,6 +192,7 @@ onMounted(load)
           <div class="am-toolbar">
             <el-input v-model="keyword" placeholder="输入姓名搜索" style="width: 180px" @keyup.enter="loadPeopleByKeyword" />
             <el-button @click="loadPeopleByKeyword">搜索</el-button>
+            <el-button size="small" type="warning" :loading="syncing" @click="syncContacts">同步云之家</el-button>
             <el-button link @click="router.push('/system')">系统管理</el-button>
           </div>
           <div class="am-toolbar">
@@ -298,6 +316,22 @@ onMounted(load)
         <el-form-item label="类型"><el-select v-model="orgForm.orgType" style="width:100%"><el-option label="集团" value="GROUP" /><el-option label="公司" value="COMPANY" /><el-option label="部门" value="DEPT" /></el-select></el-form-item>
       </el-form>
       <template #footer><el-button @click="orgFormVisible=false">取消</el-button><el-button type="primary" @click="saveOrg">保存</el-button></template>
+    </el-dialog>
+
+    <el-dialog v-model="syncDialogVisible" title="云之家同步结果" width="540px">
+      <el-descriptions v-if="syncResult" :column="2" border size="small">
+        <el-descriptions-item label="组织拉取">{{ syncResult.deptsFetched }}</el-descriptions-item>
+        <el-descriptions-item label="组织新增">{{ syncResult.deptsCreated }}</el-descriptions-item>
+        <el-descriptions-item label="组织更新">{{ syncResult.deptsUpdated }}</el-descriptions-item>
+        <el-descriptions-item label="组织失败">{{ syncResult.deptErrors }}</el-descriptions-item>
+        <el-descriptions-item label="人员拉取">{{ syncResult.personsFetched }}</el-descriptions-item>
+        <el-descriptions-item label="人员新增">{{ syncResult.personsCreated }}</el-descriptions-item>
+        <el-descriptions-item label="人员更新">{{ syncResult.personsUpdated }}</el-descriptions-item>
+        <el-descriptions-item label="离职停用">{{ syncResult.personsDeactivated }}</el-descriptions-item>
+        <el-descriptions-item label="人员失败">{{ syncResult.personErrors }}</el-descriptions-item>
+        <el-descriptions-item label="耗时">{{ (syncResult.elapsedMs / 1000).toFixed(1) }} 秒</el-descriptions-item>
+      </el-descriptions>
+      <template #footer><el-button type="primary" @click="syncDialogVisible=false">知道了</el-button></template>
     </el-dialog>
   </div>
 </template>

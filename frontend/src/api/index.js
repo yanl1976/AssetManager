@@ -85,6 +85,10 @@ export const organizationApi = {
   remove: (id) => request.delete(`/organizations/${id}`),
 }
 
+export const yzjApi = {
+  syncContacts: () => request.post('/yunzhijia/sync-contacts'),
+}
+
 export const reportApi = {
   overview: (params) => request.get('/reports/overview', { params }),
   byType: (params) => request.get('/reports/by-type', { params }),
