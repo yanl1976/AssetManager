@@ -465,8 +465,10 @@ onMounted(() => { loadOptions(); load(); loadOverview() })
             <el-option :value="12" label="12条/页" /><el-option :value="30" label="30条/页" />
             <el-option :value="50" label="50条/页" /><el-option :value="100" label="100条/页" />
           </el-select>
+          <el-button size="small" :disabled="current <= 1" @click="current--; load()">上一页</el-button>
           <el-pagination v-model:current-page="current" :total="pageData.total" :page-size="size"
-                         layout="prev, pager, next" @change="load" />
+                         layout="prev, pager, next, jumper" background @current-change="load" />
+          <el-button size="small" :disabled="current >= Math.max(1, Math.ceil(pageData.total / size))" @click="current++; load()">下一页</el-button>
         </div>
       </div>
     </div>
