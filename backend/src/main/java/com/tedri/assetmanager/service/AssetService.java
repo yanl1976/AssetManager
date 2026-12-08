@@ -24,8 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -118,24 +119,46 @@ public class AssetService {
         return wrapper;
     }
 
-    /** 资产编号降序：规则编号（前缀-数字）按末尾数字降序，不规则编号排最后。 */
-    public static final Comparator<Asset> ASSET_NO_DESC = (a, b) -> {
-        boolean ra = isRegularNo(a.getAssetNo());
-        boolean rb = isRegularNo(b.getAssetNo());
-        if (ra != rb) return ra ? -1 : 1;
-        if (ra && rb) {
-            int cmp = Long.compare(trailingNumber(b.getAssetNo()), trailingNumber(a.getAssetNo()));
-            if (cmp != 0) return cmp;
+    /** 按类别分组降序：同类编号聚在一起，组内按末尾数字降序，不规则编号排最后。 */
+    public static void sortAssetNos(List<Asset> assets) {
+        Map<String, Long> maxByCategory = new HashMap<>();
+        for (Asset asset : assets) {
+            String category = categoryOf(asset.getAssetNo());
+            if (category == null) continue;
+            maxByCategory.merge(category, trailingNumber(asset.getAssetNo()), Math::max);
         }
-        int noCmp = String.valueOf(b.getAssetNo()).compareTo(String.valueOf(a.getAssetNo()));
-        if (noCmp != 0) return noCmp;
-        return Long.compare(b.getId() == null ? 0L : b.getId(), a.getId() == null ? 0L : a.getId());
-    };
+        assets.sort((a, b) -> {
+            String ca = categoryOf(a.getAssetNo());
+            String cb = categoryOf(b.getAssetNo());
+            if (ca == null || cb == null) {
+                if (ca != null) return -1;
+                if (cb != null) return 1;
+                int noCmp = String.valueOf(b.getAssetNo()).compareTo(String.valueOf(a.getAssetNo()));
+                return noCmp != 0 ? noCmp : Long.compare(idOf(b), idOf(a));
+            }
+            int groupCmp = Long.compare(maxByCategory.get(cb), maxByCategory.get(ca));
+            if (groupCmp != 0) return groupCmp;
+            int nameCmp = cb.compareTo(ca);
+            if (nameCmp != 0) return nameCmp;
+            int numCmp = Long.compare(trailingNumber(b.getAssetNo()), trailingNumber(a.getAssetNo()));
+            if (numCmp != 0) return numCmp;
+            int noCmp = String.valueOf(b.getAssetNo()).compareTo(String.valueOf(a.getAssetNo()));
+            return noCmp != 0 ? noCmp : Long.compare(idOf(b), idOf(a));
+        });
+    }
 
     private static final Pattern TRAILING_NUMBER = Pattern.compile("(\\d+)$");
 
-    private static boolean isRegularNo(String no) {
-        return no != null && no.matches(".*-[0-9]+$");
+    /** 类别 = 最后一个连字符之前的前缀；无「前缀-纯数字」结构视为不规则。 */
+    private static String categoryOf(String no) {
+        if (no == null) return null;
+        int dash = no.lastIndexOf('-');
+        if (dash <= 0 || dash == no.length() - 1) return null;
+        String suffix = no.substring(dash + 1);
+        for (char ch : suffix.toCharArray()) {
+            if (!Character.isDigit(ch)) return null;
+        }
+        return no.substring(0, dash);
     }
 
     private static long trailingNumber(String no) {
@@ -149,10 +172,14 @@ public class AssetService {
         }
     }
 
+    private static long idOf(Asset asset) {
+        return asset.getId() == null ? 0L : asset.getId();
+    }
+
     public IPage<Asset> page(long current, long size, String keyword, String status, Long orgId, Long categoryId,
                              String dept, String brand, String orgIds) {
         List<Asset> all = assetMapper.selectList(buildFilterWrapper(keyword, status, orgId, categoryId, dept, brand, orgIds));
-        all.sort(ASSET_NO_DESC);
+        sortAssetNos(all);
         long total = all.size();
         int from = (int) Math.min((current - 1) * size, total);
         int to = (int) Math.min(from + size, total);
@@ -165,7 +192,7 @@ public class AssetService {
     public java.util.List<Asset> exportList(String keyword, String status, Long orgId, Long categoryId,
                                             String dept, String brand, String orgIds) {
         List<Asset> list = assetMapper.selectList(buildFilterWrapper(keyword, status, orgId, categoryId, dept, brand, orgIds));
-        list.sort(ASSET_NO_DESC);
+        sortAssetNos(list);
         return list;
     }
 
@@ -390,7 +417,7 @@ public class AssetService {
 
     public java.util.List<Asset> allForExport() {
         List<Asset> list = new ArrayList<>(dataScope.visibleAssets());
-        list.sort(ASSET_NO_DESC);
+        sortAssetNos(list);
         return list;
     }
 
