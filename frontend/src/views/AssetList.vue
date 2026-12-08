@@ -13,6 +13,7 @@ const overview = ref({ assetCount: 0, byStatus: {} })
 const loading = ref(false)
 const current = ref(1)
 const size = ref(12)
+const jumpPage = ref(1)
 const selectedIds = ref([])
 
 const dialogVisible = ref(false)
@@ -92,6 +93,7 @@ async function load() {
       dept: filters.dept || undefined, orgIds: filters.orgIds || undefined,
     }
     pageData.value = await assetApi.page(params)
+    jumpPage.value = current.value
   } catch {
     pageData.value = { records: [], total: 0 }
   } finally {
@@ -121,6 +123,19 @@ function reset() {
   Object.assign(filters, { keyword: '', status: '', orgId: null, orgIds: '', categoryId: null, dept: '' })
   activeQuick.value = 'all'
   current.value = 1
+  load()
+}
+
+function jumpToPage() {
+  const max = Math.max(1, Math.ceil(pageData.value.total / size.value))
+  const target = Number(jumpPage.value)
+  if (!Number.isInteger(target) || target < 1 || target > max) {
+    ElMessage.warning(`页码需在 1~${max} 之间`)
+    jumpPage.value = current.value
+    return
+  }
+  if (target === current.value) return
+  current.value = target
   load()
 }
 
@@ -467,8 +482,12 @@ onMounted(() => { loadOptions(); load(); loadOverview() })
           </el-select>
           <el-button size="small" :disabled="current <= 1" @click="current--; load()">上一页</el-button>
           <el-pagination v-model:current-page="current" :total="pageData.total" :page-size="size"
-                         layout="prev, pager, next, jumper" background @current-change="load" />
+                         layout="prev, pager, next" background @current-change="load" />
           <el-button size="small" :disabled="current >= Math.max(1, Math.ceil(pageData.total / size))" @click="current++; load()">下一页</el-button>
+          <span class="am-muted">跳至</span>
+          <el-input-number v-model="jumpPage" :min="1" :max="Math.max(1, Math.ceil(pageData.total / size))"
+                           size="small" controls-position="right" style="width: 88px" @keyup.enter="jumpToPage" />
+          <el-button size="small" @click="jumpToPage">跳转</el-button>
         </div>
       </div>
     </div>
@@ -741,7 +760,7 @@ onMounted(() => { loadOptions(); load(); loadOverview() })
 .ledger-kpi-label { color: var(--am-muted); font-size: 13px; }
 .ledger-kpi-value { font-size: 26px; font-weight: 700; line-height: 1.2; }
 .quick-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--am-line); }
-.am-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 12px; }
+.am-pagination { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .am-quick-links { display: flex; gap: 10px; margin-top: 14px; }
 .ledger-status { display: inline-block; padding: 3px 10px; border-radius: 10px; font-size: 12px; line-height: 18px; white-space: nowrap; }
 .ledger-table :deep(.el-table__row) { background: var(--am-card); }
