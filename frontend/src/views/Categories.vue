@@ -53,7 +53,11 @@ function assetTypeLabel(t) { return { 'tool': '工具类', 'device': '设备类'
 
 function flatten(nodes, level = 1) {
   const out = []
-  for (const n of nodes || []) { out.push({ ...n, _level: level }); out.push(...flatten(n.children, level + 1)) }
+  for (const n of nodes || []) {
+    const { children, ...row } = n
+    out.push({ ...row, _level: level })
+    out.push(...flatten(children, level + 1))
+  }
   return out
 }
 
@@ -68,7 +72,7 @@ onMounted(load)
         <el-button @click="router.push('/system')">⬅️ 返回</el-button>
         <el-button type="primary" @click="openCreate(null)">新增根分类</el-button>
       </div>
-      <el-table :data="flatten(tree)" stripe border row-key="id">
+      <el-table :data="flatten(tree)" stripe border>
         <el-table-column label="分类名称" min-width="220"><template #default="{ row }"><span :style="{ paddingLeft: (row._level - 1) * 18 + 'px' }">{{ row._level > 1 ? '└ ' : '' }}{{ row.name }}</span></template></el-table-column>
         <el-table-column prop="code" label="分类编码" />
         <el-table-column label="资产类型"><template #default="{ row }">{{ assetTypeLabel(row.assetType) }}</template></el-table-column>
