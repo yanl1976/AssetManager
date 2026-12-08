@@ -421,6 +421,16 @@ public class AssetService {
         return list;
     }
 
+    /** 领用部门下拉选项：取自资产表真实 dept 值（按数据权限可见范围去重）。 */
+    public List<String> listDepts() {
+        Set<String> values = new java.util.TreeSet<>();
+        for (Asset asset : dataScope.visibleAssets()) {
+            String dept = asset.getDept();
+            if (dept != null && !dept.isBlank()) values.add(dept.trim());
+        }
+        return new ArrayList<>(values);
+    }
+
     public String nextAssetNo(Long categoryId) {
         String prefix = "ZC";
         String candidate;

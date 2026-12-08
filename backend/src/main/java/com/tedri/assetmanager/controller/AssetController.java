@@ -107,6 +107,12 @@ public class AssetController {
         return Result.ok(assetService.nextAssetNo(categoryId));
     }
 
+    /** 领用部门选项：资产表真实 dept 值去重，用于台账搜索按领用部门过滤。 */
+    @GetMapping("/depts")
+    public Result<List<String>> depts() {
+        return Result.ok(assetService.listDepts());
+    }
+
     @GetMapping("/export")
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_assets_export')")
     public void export(HttpServletResponse response,

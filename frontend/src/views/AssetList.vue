@@ -60,9 +60,9 @@ function flattenOrgs(nodes, out = []) {
 
 async function loadOptions() {
   try {
-    const [s, o, c, tree] = await Promise.all([
+    const [s, o, c, tree, ds] = await Promise.all([
       genericApi.list('asset-statuses'), genericApi.list('organizations'),
-      genericApi.list('asset-categories'), organizationApi.tree(),
+      genericApi.list('asset-categories'), organizationApi.tree(), assetApi.depts(),
     ])
     statuses.value = s || []
     organizations.value = o || []
@@ -77,9 +77,8 @@ async function loadOptions() {
       list.push({ key: 'org-' + o.id, name: o.name, ids: String(o.id) })
     }
     quickOrgs.value = list
-    // 旧系统 dept_orgs = DEPT + COMPANY（app.py:1341-1344），用于部门下拉
-    depts.value = all.filter(o => o.orgType === 'DEPT' || o.orgType === 'COMPANY')
-      .map(o => o.name).filter(Boolean)
+    // 领用部门下拉：取资产表真实 dept 值（按数据权限可见），不再用组织树节点
+    depts.value = ds || []
   } catch { /* 已在请求层提示 */ }
 }
 
@@ -435,7 +434,7 @@ onMounted(() => { loadOptions(); load(); loadOverview() })
         <el-select v-model="filters.categoryId" placeholder="全部分类" clearable filterable style="width: 160px">
           <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" />
         </el-select>
-        <el-select v-model="filters.dept" placeholder="全部部门" clearable style="width: 160px">
+        <el-select v-model="filters.dept" placeholder="全部领用部门" clearable filterable style="width: 160px">
           <el-option v-for="d in depts" :key="d" :label="d" :value="d" />
         </el-select>
         <el-select v-model="filters.status" placeholder="全部状态" clearable style="width: 140px">
@@ -461,6 +460,7 @@ onMounted(() => { loadOptions(); load(); loadOverview() })
           <el-table-column prop="name" label="资产名称" show-overflow-tooltip />
           <el-table-column label="分类" show-overflow-tooltip><template #default="{ row }">{{ categoryName(row.categoryId) }}</template></el-table-column>
           <el-table-column label="组织" show-overflow-tooltip><template #default="{ row }">{{ orgName(row.orgId) }}</template></el-table-column>
+          <el-table-column prop="dept" label="领用部门" show-overflow-tooltip />
           <el-table-column prop="model" label="型号" show-overflow-tooltip />
           <el-table-column prop="keeper" label="领用人" show-overflow-tooltip />
           <el-table-column label="原值" show-overflow-tooltip><template #default="{ row }">¥{{ Number(row.originalValue || 0).toFixed(2) }}</template></el-table-column>

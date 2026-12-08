@@ -19,6 +19,7 @@ export const assetApi = {
   update: (id, data) => request.put(`/assets/${id}`, data),
   remove: (id) => request.delete(`/assets/${id}`),
   nextNo: (categoryId) => request.get('/assets/next-no', { params: { categoryId } }),
+  depts: () => request.get('/assets/depts'),
   exportUrl: '/api/v1/assets/export',
   importUrl: '/api/v1/assets/import',
 }
