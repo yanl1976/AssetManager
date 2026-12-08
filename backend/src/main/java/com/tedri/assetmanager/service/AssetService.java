@@ -23,9 +23,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class AssetService {
@@ -111,20 +115,58 @@ public class AssetService {
             if (ids.isEmpty()) wrapper.eq(Asset::getId, -1L);
             else wrapper.in(Asset::getOrgId, ids);
         }
-        wrapper.orderByDesc(Asset::getId);
         return wrapper;
+    }
+
+    /** 资产编号降序：规则编号（前缀-数字）按末尾数字降序，不规则编号排最后。 */
+    public static final Comparator<Asset> ASSET_NO_DESC = (a, b) -> {
+        boolean ra = isRegularNo(a.getAssetNo());
+        boolean rb = isRegularNo(b.getAssetNo());
+        if (ra != rb) return ra ? -1 : 1;
+        if (ra && rb) {
+            int cmp = Long.compare(trailingNumber(b.getAssetNo()), trailingNumber(a.getAssetNo()));
+            if (cmp != 0) return cmp;
+        }
+        int noCmp = String.valueOf(b.getAssetNo()).compareTo(String.valueOf(a.getAssetNo()));
+        if (noCmp != 0) return noCmp;
+        return Long.compare(b.getId() == null ? 0L : b.getId(), a.getId() == null ? 0L : a.getId());
+    };
+
+    private static final Pattern TRAILING_NUMBER = Pattern.compile("(\\d+)$");
+
+    private static boolean isRegularNo(String no) {
+        return no != null && no.matches(".*-[0-9]+$");
+    }
+
+    private static long trailingNumber(String no) {
+        if (no == null) return 0L;
+        Matcher matcher = TRAILING_NUMBER.matcher(no);
+        if (!matcher.find()) return 0L;
+        try {
+            return Long.parseLong(matcher.group(1));
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
     }
 
     public IPage<Asset> page(long current, long size, String keyword, String status, Long orgId, Long categoryId,
                              String dept, String brand, String orgIds) {
-        return assetMapper.selectPage(new Page<>(current, size),
-                buildFilterWrapper(keyword, status, orgId, categoryId, dept, brand, orgIds));
+        List<Asset> all = assetMapper.selectList(buildFilterWrapper(keyword, status, orgId, categoryId, dept, brand, orgIds));
+        all.sort(ASSET_NO_DESC);
+        long total = all.size();
+        int from = (int) Math.min((current - 1) * size, total);
+        int to = (int) Math.min(from + size, total);
+        Page<Asset> result = new Page<>(current, size, total);
+        result.setRecords(new ArrayList<>(all.subList(from, to)));
+        return result;
     }
 
     /** 按与列表页相同的过滤条件导出全部资产（不受分页限制）。 */
     public java.util.List<Asset> exportList(String keyword, String status, Long orgId, Long categoryId,
                                             String dept, String brand, String orgIds) {
-        return assetMapper.selectList(buildFilterWrapper(keyword, status, orgId, categoryId, dept, brand, orgIds));
+        List<Asset> list = assetMapper.selectList(buildFilterWrapper(keyword, status, orgId, categoryId, dept, brand, orgIds));
+        list.sort(ASSET_NO_DESC);
+        return list;
     }
 
     public Asset require(Long id) {
@@ -347,7 +389,9 @@ public class AssetService {
     }
 
     public java.util.List<Asset> allForExport() {
-        return dataScope.visibleAssets();
+        List<Asset> list = new ArrayList<>(dataScope.visibleAssets());
+        list.sort(ASSET_NO_DESC);
+        return list;
     }
 
     public String nextAssetNo(Long categoryId) {
